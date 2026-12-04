@@ -35,7 +35,7 @@ function summary_(ss) {
   var rows = [
     ['Nouveau app staging: summary', ''],
     ['', ''],
-    ['Testers who opened the app', '=IFERROR(ROWS(UNIQUE(FILTER(Visits!B2:B, Visits!B2:B<>"unknown"))), 0)'],
+    ['Testers who opened the app', '=IFERROR(ROWS(UNIQUE(FILTER(Visits!B2:B, Visits!B2:B<>"unknown", Visits!B2:B<>"", Visits!B2:B<>"claude-check"))), 0)'],
     ['Visits', '=COUNTA(Visits!A2:A)'],
     ['Feedback messages', '=COUNTA(Feedback!A2:A)'],
     ['Average rating (1 to 5)', '=IFERROR(ROUND(AVERAGE(FILTER(Feedback!D2:D, Feedback!D2:D<>"")), 1), "")'],
