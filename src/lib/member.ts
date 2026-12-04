@@ -56,7 +56,12 @@ export interface RemoteContent {
   clubhouse?: string;
   sessions: { date: string; label: string; time: string }[];
   quizzes?: { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }[];
+  events?: { date: string; time: string; title: string; chapter: string; venue: string; details: string; link: string }[];
+  league?: LeagueClub[];
+  nextBook?: { title: string; author: string; chosenBy: string } | null;
+  leaderboardCloses?: string;
 }
+export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string }
 export async function fetchContent(): Promise<RemoteContent | null> {
   const r = await api<RemoteContent & { ok: boolean }>({ action: 'content' });
   return r.ok ? r : null;

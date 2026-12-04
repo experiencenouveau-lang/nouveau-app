@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { Book, dayKey } from '../lib/db';
 import { useBooks, useDisplayName, useLog, useMember } from '../lib/hooks';
 import { formatDate, nextSession, planStatus, sessionTimeLabel, useCatalogue } from '../lib/catalogue';
+import { chapterFor } from '../lib/clubapi';
 import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function greeting() {
@@ -48,7 +49,7 @@ export function Home() {
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <p class="eyebrow">{greeting()}{name ? `, ${name}` : ''}</p>
       <h1 class="h1">Your <span class="accent underline">reading</span></h1>
-      {member && <div class="member-line"><span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span>{member.city && <span class="tag">{member.city}</span>}</div>}
+      {member && <div class="member-line"><span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span><span class="tag">{chapterFor(member.city)?.city ?? 'Online'}</span></div>}
 
       <div class="dash">
         <div class="col-main">

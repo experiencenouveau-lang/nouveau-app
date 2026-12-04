@@ -1,5 +1,6 @@
 import { Book } from './lib/db';
 import { Member } from './lib/member';
+import { chapterFor } from './lib/clubapi';
 
 /** Short, stable passport number derived from the private member key (FNV-1a), never the key itself. */
 export function passportNo(key: string) {
@@ -29,10 +30,11 @@ export function PassportPage({ member, name, books, onUnlink, note }: { member: 
   const status = member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist';
   const valid = member.pioneer ? 'Lifetime' : member.status === 'member' ? 'Active' : 'Pending';
   const no = passportNo(member.key);
+  const chapter = chapterFor(member.city)?.city ?? 'Online';
   const { total, thisYear } = booksRead(books);
   const since = member.since?.replace(/-/g, '') ?? '';
   const mrz1 = pad(`P<NOU<<${mrzText(name)}`, 40);
-  const mrz2 = pad(`${no}<${mrzText(status).slice(0, 3)}<${since}<${mrzText(member.city || 'ONLINE').slice(0, 10)}<B${String(total).padStart(3, '0')}`, 40);
+  const mrz2 = pad(`${no}<${mrzText(status).slice(0, 3)}<${since}<${mrzText(chapter).slice(0, 10)}<B${String(total).padStart(3, '0')}`, 40);
 
   return (
     <div class="passport" aria-label="Reader's passport, data page">
@@ -54,7 +56,7 @@ export function PassportPage({ member, name, books, onUnlink, note }: { member: 
         <dl class="pp-fields">
           <div class="pp-wide"><dt>Name</dt><dd class="pp-name"><span>{name}<Squiggle /></span></dd></div>
           <div><dt>Status</dt><dd>{status}</dd></div>
-          <div><dt>Chapter</dt><dd>{member.city || 'Online'}</dd></div>
+          <div><dt>Chapter</dt><dd>{chapter}</dd></div>
           <div><dt>Date of issue</dt><dd>{fmt(member.since)}</dd></div>
           <div><dt>Valid</dt><dd>{valid}</dd></div>
           <div><dt>Books read</dt><dd>{total}</dd></div>

@@ -6,13 +6,19 @@ import { ReadingPlan, SessionRow } from '../components-club';
 import { SITE_URL } from '../lib/member';
 import { useEffect } from 'preact/hooks';
 import { trackEvent } from '../lib/track';
+import { LeaderboardCard } from '../components-leaderboard';
+import { chapterFor } from '../lib/clubapi';
+import { formatDate, sessionTimeLabel, todayIso } from '../lib/catalogue';
+import { IconCalendar } from '../lib/icons';
 import { useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 
 export function Club() {
-  const { current, clubhouse } = useCatalogue();
-  const books = useBooks();
+  const { current, clubhouse, events, nextBook, closes } = useCatalogue();
   const member = useMember();
+  const chapter = chapterFor(member?.city);
+  const [showOther, setShowOther] = useState(false);
+  const books = useBooks();
   const [adding, setAdding] = useState(false);
   const mine = current && books?.find((b) => b.catalogueId === current.id);
   useEffect(() => { trackEvent('club_viewed'); }, []);
@@ -48,6 +54,45 @@ export function Club() {
             <div>{current.sessions.map((s) => <SessionRow s={s} book={current} clubhouse={clubhouse} />)}</div>
           </section>
         </>
+      )}
+
+      {(() => {
+        const today = todayIso();
+        const upcoming = events.filter((e) => e.date >= today);
+        const mineEv = upcoming.filter((e) => /^all$/i.test(e.chapter) || (chapter && e.chapter.toLowerCase().includes(chapter.city.toLowerCase())));
+        const other = upcoming.filter((e) => !mineEv.includes(e));
+        if (!upcoming.length) return null;
+        const row = (e: typeof upcoming[number]) => {
+          const t = e.time ? sessionTimeLabel({ date: e.date, label: e.title, time: e.time }) : null;
+          return (
+            <div class="session">
+              <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
+              <span class="tag">{formatDate(e.date)}</span>
+              <span class="when">{[t ? t.local + (t.wat ? ` · ${t.wat}` : '') : '', /^all$/i.test(e.chapter) ? 'All chapters' : e.chapter, e.venue].filter(Boolean).join(' · ')}</span>
+              {(e.details || e.link) && <span class="acts">{e.details && <span class="small">{e.details}</span>}{e.link && <a href={e.link} target="_blank" rel="noopener">Details →</a>}</span>}
+            </div>
+          );
+        };
+        return (
+          <section class="section">
+            <p class="eyebrow">Events{chapter ? ` · ${chapter.city} chapter` : ''}</p>
+            {mineEv.length ? <div>{mineEv.map(row)}</div> : <p class="text">No events for your chapter yet.</p>}
+            {other.length > 0 && (
+              <>
+                <button class="link" style={{ marginTop: 12 }} onClick={() => setShowOther(!showOther)}>{showOther ? 'Hide' : 'Show'} other chapters ({other.length})</button>
+                {showOther && <div>{other.map(row)}</div>}
+              </>
+            )}
+          </section>
+        );
+      })()}
+
+      {current && (
+        <section class="section">
+          <p class="eyebrow">Leaderboard · {current.month}</p>
+          <LeaderboardCard book={current.title} closes={closes} />
+          {nextBook && <div class="notice" style={{ marginTop: 12 }}><p class="small" style={{ margin: 0 }}>Next month</p><p class="h3" style={{ marginTop: 4 }}>{nextBook.title}{nextBook.author ? ` by ${nextBook.author}` : ''}</p>{nextBook.chosenBy && <p class="small" style={{ marginTop: 2 }}>Chosen by {nextBook.chosenBy}</p>}</div>}
+        </section>
       )}
 
       <section class="section">

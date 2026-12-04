@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { useCatalogue } from '../lib/catalogue';
+import { SITE_URL } from '../lib/member';
 import { go } from '../lib/router';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -14,7 +15,7 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
   const books = useBooks();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<'reading' | 'finished' | 'all'>('reading');
-  const { catalogue } = useCatalogue();
+  const { catalogue, league } = useCatalogue();
   const active = TABS.some((t) => t.id === tab) ? tab : 'nouveau';
 
   return (
@@ -51,12 +52,27 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
-        {active === 'league' && (
+        {active === 'league' && (league.length ? (
+          <>
+            <p class="eyebrow">League table</p>
+            <ol class="league-list">
+              {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
+                <li>
+                  <span class="lg-pos">{i + 1}</span>
+                  <span class="lg-club"><span class="h3">{c.club}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}{c.members ? ` · ${c.members} members` : ''}</span>{c.title && <span class="tag" style={{ marginTop: 6, alignSelf: 'flex-start' }}>{c.title}</span>}</span>
+                  <span class="lg-pts">{c.points}<span class="small"> pts</span></span>
+                </li>
+              ))}
+            </ol>
+            <p class="small" style={{ marginTop: 16 }}>Points: 3 for a quarterly trivia win, 1 for taking part. <a class="link" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club →</a></p>
+          </>
+        ) : (
           <div class="empty">
-            <p class="h3">League titles are on the way</p>
-            <p class="text">Partner clubs read the same books, then face off in quarterly trivia. The shared titles appear here once the League is confirmed.</p>
+            <p class="h3">The League is forming</p>
+            <p class="text">Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved.</p>
+            <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a>
           </div>
-        )}
+        ))}
 
         {active === 'mine' && books && (books.length ? (
           <>

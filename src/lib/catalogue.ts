@@ -1,7 +1,7 @@
 // Club catalogue. Bundled for offline use, then refreshed from the website's
 // Settings sheet (same source as the website and the emails).
 import { useEffect, useState } from 'preact/hooks';
-import { RemoteContent, cacheContent, fetchContent, getCachedContent } from './member';
+import { LeagueClub, RemoteContent, cacheContent, fetchContent, getCachedContent } from './member';
 import { parseSheetQuizzes, setRemoteQuizzes } from './quiz';
 
 export interface Session { date: string; label: string; time?: string }   // date: YYYY-MM-DD
@@ -148,10 +148,20 @@ export function mergeRemote(base: CatalogueBook[], r: RemoteContent | null | und
 
 let catalogue: CatalogueBook[] = bundled;
 let clubhouse = DEFAULT_CLUBHOUSE;
+
+export interface ClubEvent { date: string; time?: string; title: string; chapter: string; venue?: string; details?: string; link?: string }
+let events: ClubEvent[] = [];
+let league: LeagueClub[] = [];
+let nextBook: RemoteContent['nextBook'] = null;
+let closesRemote = '';
 const listeners = new Set<() => void>();
 function apply(r: RemoteContent | null | undefined) {
   catalogue = mergeRemote(bundled, r);
   if (r?.clubhouse) clubhouse = r.clubhouse;
+  events = (r?.events ?? []).map((e) => ({ ...e, date: parseSheetDate(e.date) ?? '', chapter: e.chapter || 'All' })).filter((e) => e.date).sort((a, b) => a.date.localeCompare(b.date));
+  league = r?.league ?? [];
+  nextBook = r?.nextBook ?? null;
+  closesRemote = r?.leaderboardCloses ?? '';
   if (r?.quizzes?.length) {
     const idFor = (title: string) => catalogue.find((b) => b.title.toLowerCase() === title.trim().toLowerCase())?.id ?? slug(title);
     setRemoteQuizzes(parseSheetQuizzes(r.quizzes, idFor));
@@ -172,10 +182,19 @@ export async function initCatalogue() {
 export function useCatalogue() {
   const [, tick] = useState(0);
   useEffect(() => { const l = () => tick((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
-  return { catalogue, clubhouse, current: catalogue.find((c) => c.current) };
+  const current = catalogue.find((c) => c.current);
+  return { catalogue, clubhouse, current, events, league, nextBook, closes: closesRemote || (current ? leaderboardCloses(current) : '') };
 }
 
 export function nextSession(list = catalogue, today = todayIso()) {
   return list.flatMap((b) => b.sessions.map((s) => ({ ...s, book: b })))
     .filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+
+/** The leaderboard for a book closes at the end of its last session day (local time). */
+export function leaderboardCloses(book: CatalogueBook): string {
+  const last = book.sessions[book.sessions.length - 1];
+  if (!last) return '';
+  const [y, m, d] = last.date.split('-').map(Number);
+  return new Date(y, m - 1, d, 23, 59, 59).toISOString();
 }

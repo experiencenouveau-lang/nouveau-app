@@ -16,7 +16,7 @@ export interface QuizSet {
   status: 'approved' | 'draft';
   questions: QuizQuestion[];
 }
-export interface QuizResult { score: number; total: number; at: number; answers: number[] }
+export interface QuizResult { score: number; total: number; at: number; answers: number[]; first?: { score: number; total: number; at: number; sent?: boolean } }
 
 let remote: QuizSet[] = [];
 const listeners = new Set<() => void>();
@@ -31,9 +31,19 @@ export function quizzesFor(bookId: string): QuizSet[] {
 export const findQuiz = (id: string) => [...remote, ...bundledQuizzes].find((s) => s.id === id);
 
 export async function getResults(): Promise<Record<string, QuizResult>> { return (await get('results', store)) ?? {}; }
-export async function saveResult(id: string, r: QuizResult) {
-  const all = await getResults(); all[id] = r; await set('results', all, store);
+/** Saves the latest attempt and keeps the first attempt, which is the one that counts for the leaderboard. */
+export async function saveResult(id: string, r: QuizResult): Promise<{ isFirst: boolean }> {
+  const all = await getResults();
+  const prev = all[id];
+  const isFirst = !prev;
+  all[id] = { ...r, first: prev?.first ?? { score: r.score, total: r.total, at: r.at } };
+  await set('results', all, store);
   window.dispatchEvent(new Event('nv:quiz'));
+  return { isFirst };
+}
+export async function markSent(id: string) {
+  const all = await getResults();
+  if (all[id]?.first) { all[id].first!.sent = true; await set('results', all, store); }
 }
 
 export function useQuizzes(bookId?: string) {
