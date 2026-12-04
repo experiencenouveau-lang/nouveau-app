@@ -172,3 +172,17 @@ export function UpdatePageSheet({ book, onClose }: { book: Book; onClose: () => 
     </Sheet>
   );
 }
+
+/* In-app confirmation (native confirm dialogs are blocked in some hosts). */
+export function ConfirmSheet({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Sheet onClose={onClose} label={title}>
+      <h2 class="h2">{title}</h2>
+      <p class="text" style={{ marginTop: 8 }}>{text}</p>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
+        <button class="btn btn-sm" style={{ background: '#B4441A' }} onClick={onConfirm}>{action}</button>
+      </div>
+    </Sheet>
+  );
+}

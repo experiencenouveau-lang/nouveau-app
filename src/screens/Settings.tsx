@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Settings as S, getSettings, saveSettings } from '../lib/db';
 import { useBooks } from '../lib/hooks';
-import { FooterIcon, Toast } from '../components';
+import { ConfirmSheet, FooterIcon, Toast } from '../components';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
   const [toast, setToast] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const books = useBooks();
   useEffect(() => { getSettings().then(setS); }, []);
   if (!s) return null;
@@ -13,7 +14,7 @@ export function Settings() {
   const update = (patch: Partial<S>) => { const n = { ...s, ...patch }; setS(n); saveSettings(n); };
 
   async function clearAll() {
-    if (!window.confirm('Delete all books, reading positions and reading time stored on this device? This cannot be undone.')) return;
+    setConfirming(false);
     indexedDB.deleteDatabase('nouveau');
     setToast('All data cleared');
     setTimeout(() => location.reload(), 800);
@@ -46,10 +47,11 @@ export function Settings() {
           <li><span class="text">Books on this device</span><span class="h3">{books?.length ?? 0}</span></li>
           <li><span class="text">Works offline</span><span class="h3">Yes</span></li>
         </ul>
-        <button class="small" style={{ marginTop: 20, color: '#B4441A' }} onClick={clearAll}>Clear all data on this device</button>
+        <button class="small" style={{ marginTop: 20, color: '#B4441A' }} onClick={() => setConfirming(true)}>Clear all data on this device</button>
       </section>
 
       <FooterIcon />
+      {confirming && <ConfirmSheet title="Clear all data?" text="All books, reading positions and reading time on this device will be deleted. This cannot be undone." action="Clear data" onConfirm={clearAll} onClose={() => setConfirming(false)} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
     </div>
   );

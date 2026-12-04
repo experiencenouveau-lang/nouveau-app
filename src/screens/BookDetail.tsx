@@ -4,7 +4,7 @@ import { removeBook } from '../lib/db';
 import { catalogue, clubhouseUrl, formatDate } from '../lib/catalogue';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
-import { AddBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
+import { AddBookSheet, ConfirmSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function Back({ to = '/library' }: { to?: string }) {
   return (
@@ -19,13 +19,13 @@ const layout = { display: 'grid', gridTemplateColumns: 'minmax(110px, 160px) 1fr
 export function BookDetail({ id }: { id: string }) {
   const books = useBooks();
   const [updating, setUpdating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   if (!books) return null;
   const book = books.find((b) => b.id === id);
   if (!book) return <div class="page"><Back /><p class="text">This book is no longer on this device.</p></div>;
   const club = book.catalogueId ? catalogue.find((c) => c.id === book.catalogueId) : undefined;
 
   async function remove() {
-    if (!confirmRemove()) return;
     await removeBook(id);
     go('/library/mine');
   }
@@ -52,17 +52,13 @@ export function BookDetail({ id }: { id: string }) {
         </div>
       </div>
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
-        <button class="small" style={{ color: '#B4441A' }} onClick={remove}>Remove from this device</button>
+        <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from this device</button>
       </div>
       <FooterIcon />
       {updating && <UpdatePageSheet book={book} onClose={() => setUpdating(false)} />}
+      {confirming && <ConfirmSheet title="Remove this book?" text="The book and your reading position will be deleted from this device." action="Remove" onConfirm={remove} onClose={() => setConfirming(false)} />}
     </div>
   );
-}
-
-function confirmRemove() {
-  // Native confirm keeps this simple and accessible offline.
-  return window.confirm('Remove this book and its reading position from this device?');
 }
 
 export function ClubBookDetail({ id }: { id: string }) {
