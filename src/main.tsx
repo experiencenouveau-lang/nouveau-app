@@ -4,6 +4,8 @@ import '@fontsource/outfit/400.css';
 import '@fontsource/outfit/500.css';
 import '@fontsource/fraunces/300-italic.css';
 import '@fontsource/fraunces/400-italic.css';
+import '@fontsource/dancing-script/500.css';
+import '@fontsource/dancing-script/600.css';
 import './styles.css';
 import { App } from './App';
 
