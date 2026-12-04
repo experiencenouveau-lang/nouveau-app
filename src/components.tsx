@@ -1,0 +1,174 @@
+import { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Book, Shelf, newId, patchBook, upsertBook } from './lib/db';
+import { importEpub } from './lib/epub';
+import { useCover } from './lib/hooks';
+import { go } from './lib/router';
+import { IconBook, IconUpload } from './lib/icons';
+
+export function Cover({ book, title, author, url }: { book?: Book; title?: string; author?: string; url?: string }) {
+  const stored = useCover(book);
+  const src = url ?? stored;
+  const t = title ?? book?.title ?? '';
+  const a = author ?? book?.author ?? '';
+  return (
+    <div class="cover">
+      {src ? <img src={src} alt={`Cover of ${t}`} loading="lazy" /> : (
+        <div class="cover-blank" aria-label={`Cover of ${t}`}>
+          <span class="t">{t}</span>
+          <span><span class="a">{a}</span></span>
+          <img src="brand/nouveau-icon-white.svg" alt="" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+export function Progress({ value }: { value: number }) {
+  return (
+    <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
+      <span style={{ width: pct(Math.min(1, Math.max(0, value))) }} />
+    </div>
+  );
+}
+
+export function BookTile({ book }: { book: Book }) {
+  return (
+    <a class="book-tile" href={`#/book/${book.id}`}>
+      <Cover book={book} />
+      <p class="h3">{book.title}</p>
+      <p class="small" style={{ margin: '2px 0 0' }}>{book.author}</p>
+      {book.progress > 0 && <Progress value={book.progress} />}
+    </a>
+  );
+}
+
+export function Sheet({ onClose, children, label }: { onClose: () => void; children: ComponentChildren; label: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div class="backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+    </div>
+  );
+}
+
+export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
+  useEffect(() => { const t = setTimeout(onDone, 2600); return () => clearTimeout(t); }, [text]);
+  return <div class="toast" role="status">{text}</div>;
+}
+
+export function FooterIcon() {
+  return <div class="footer-icon"><img src="brand/nouveau-icon.svg" alt="Nouveau" /></div>;
+}
+
+/* Add a book: import an EPUB, or track a book being read elsewhere. */
+export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetTitle, presetAuthor, coverUrl }: {
+  onClose: () => void; shelf?: Shelf; catalogueId?: string; presetTitle?: string; presetAuthor?: string; coverUrl?: string;
+}) {
+  const [mode, setMode] = useState<'choose' | 'elsewhere'>('choose');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState(presetTitle ?? '');
+  const [author, setAuthor] = useState(presetAuthor ?? '');
+  const [total, setTotal] = useState('');
+  const [current, setCurrent] = useState('');
+
+  async function onFile(e: Event) {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    setBusy(true); setError('');
+    try {
+      const book = await importEpub(f, { shelf, catalogueId });
+      onClose();
+      go(`/read/${book.id}`);
+    } catch (err) {
+      console.error(err);
+      setError('That file could not be opened. It may be protected (DRM) or not a valid EPUB.');
+    } finally { setBusy(false); }
+  }
+
+  async function saveElsewhere(e: Event) {
+    e.preventDefault();
+    const t = Number(total), c = Number(current || 0);
+    if (!title.trim() || !t) return;
+    const id = newId();
+    await upsertBook({
+      id, title: title.trim(), author: author.trim() || 'Unknown author', shelf, kind: 'elsewhere', catalogueId, coverUrl,
+      totalPages: t, currentPage: Math.min(c, t), progress: Math.min(c, t) / t, addedAt: Date.now(), lastReadAt: c ? Date.now() : undefined,
+    });
+    onClose();
+    go(`/book/${id}`);
+  }
+
+  return (
+    <Sheet onClose={onClose} label="Add a book">
+      {mode === 'choose' ? (
+        <>
+          <p class="eyebrow">Add a book</p>
+          <h2 class="h2">{presetTitle ? `How are you reading ${presetTitle}?` : 'How are you reading it?'}</h2>
+          <button class="choice" onClick={() => fileRef.current?.click()} disabled={busy}>
+            <IconUpload />
+            <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Opening…' : 'Read it here'}</span>
+              <span class="text">Import a DRM-free EPUB from your device. It stays on this device.</span></span>
+          </button>
+          <button class="choice" onClick={() => setMode('elsewhere')}>
+            <IconBook />
+            <span><span class="h3" style={{ display: 'block' }}>I'm reading it elsewhere</span>
+              <span class="text">Paper, Kindle or Apple Books. Log your page and Nouveau tracks your progress.</span></span>
+          </button>
+          <input ref={fileRef} type="file" accept=".epub,application/epub+zip" hidden onChange={onFile} />
+          {error && <p class="text" style={{ marginTop: 14, color: '#B4441A' }}>{error}</p>}
+          <div class="actions"><button class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button></div>
+        </>
+      ) : (
+        <form onSubmit={saveElsewhere}>
+          <p class="eyebrow">Reading elsewhere</p>
+          <h2 class="h2">Track a book</h2>
+          <div class="field"><label for="t">Title</label><input id="t" class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} required /></div>
+          <div class="field"><label for="a">Author</label><input id="a" class="input" value={author} onInput={(e) => setAuthor((e.target as HTMLInputElement).value)} /></div>
+          <div class="row" style={{ gap: 12 }}>
+            <div class="field" style={{ flex: 1 }}><label for="c">Current page</label><input id="c" class="input" inputMode="numeric" type="number" min="0" value={current} onInput={(e) => setCurrent((e.target as HTMLInputElement).value)} /></div>
+            <div class="field" style={{ flex: 1 }}><label for="p">Total pages</label><input id="p" class="input" inputMode="numeric" type="number" min="1" value={total} onInput={(e) => setTotal((e.target as HTMLInputElement).value)} required /></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-ghost btn-sm" onClick={() => setMode('choose')}>Back</button>
+            <button class="btn btn-sm" type="submit">Add book</button>
+          </div>
+        </form>
+      )}
+    </Sheet>
+  );
+}
+
+/* Update the page for a book read elsewhere. */
+export function UpdatePageSheet({ book, onClose }: { book: Book; onClose: () => void }) {
+  const [page, setPage] = useState(String(book.currentPage ?? 0));
+  async function save(e: Event) {
+    e.preventDefault();
+    const total = book.totalPages ?? 1;
+    const p = Math.max(0, Math.min(total, Number(page)));
+    await patchBook(book.id, { currentPage: p, progress: p / total, lastReadAt: Date.now(), finishedAt: p >= total ? Date.now() : undefined });
+    onClose();
+  }
+  return (
+    <Sheet onClose={onClose} label="Update progress">
+      <form onSubmit={save}>
+        <p class="eyebrow">Update progress</p>
+        <h2 class="h2">{book.title}</h2>
+        <div class="field"><label for="pg">Page you're on (of {book.totalPages})</label>
+          <input id="pg" class="input" type="number" inputMode="numeric" min="0" max={book.totalPages} value={page} onInput={(e) => setPage((e.target as HTMLInputElement).value)} autoFocus /></div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
+          <button class="btn btn-sm" type="submit">Save</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
