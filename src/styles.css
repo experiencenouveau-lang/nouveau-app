@@ -314,12 +314,11 @@ img { display: block; max-width: 100%; }
 .pp-fields .pp-wide { grid-column: 1 / -1; }
 .pp-fields dt { font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); }
 .pp-fields dd { margin: 2px 0 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pp-name { overflow: visible !important; padding-bottom: 8px; }
+.pp-name { overflow: visible !important; padding-bottom: 12px; }
 .pp-name span { position: relative; display: inline-block; line-height: 1.1; }
-.pp-name.sans span { font-family: var(--sans); font-weight: 500; font-size: 22px; letter-spacing: -.2px; }
-.pp-name.script span { font-family: 'Dancing Script', cursive; font-weight: 600; font-size: 28px; }
-.pp-squiggle { position: absolute; left: -2%; width: 104%; bottom: -8px; height: 9px; overflow: visible; }
-.pp-squiggle path { fill: none; stroke: var(--orange); stroke-width: 3.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pp-name span { font-family: var(--sans); font-weight: 500; font-size: 22px; letter-spacing: -.2px; }
+.pp-squiggle { position: absolute; left: -6%; width: 118%; bottom: -13px; height: 16px; overflow: visible; }
+.pp-squiggle path { fill: var(--orange); }
 .pp-sign { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; }
 .pp-sign > div { display: flex; flex-direction: column; min-width: 0; }
 .pp-sig { font-family: 'Dancing Script', cursive; font-weight: 500; font-size: 21px; line-height: 1; padding: 0 8px 3px 0; border-bottom: 1px solid #C9D7EA; transform: rotate(-3deg); transform-origin: left bottom; white-space: nowrap; }
