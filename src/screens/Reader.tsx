@@ -82,22 +82,31 @@ export function Reader({ id }: { id: string }) {
           patchBook(id, patch);
         });
 
-        // Taps and swipes inside the book's frame.
-        let touchX = 0, touchY = 0, touchT = 0, swiped = false;
-        rendition.on('touchstart', (e: TouchEvent) => { touchX = e.changedTouches[0].screenX; touchY = e.changedTouches[0].screenY; touchT = Date.now(); });
-        rendition.on('touchend', (e: TouchEvent) => {
-          const dx = e.changedTouches[0].screenX - touchX, dy = e.changedTouches[0].screenY - touchY;
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && Date.now() - touchT < 600) { dx < 0 ? next() : prev(); swiped = true; }
-        });
-        rendition.on('click', (e: MouseEvent) => {
-          if (swiped) { swiped = false; return; }
-          const sel = (e.view as Window | null)?.getSelection?.();
+        // Taps and swipes inside the book's frame. iPhone Safari does not send click events for
+        // taps on plain text inside the frame, so taps are handled from touch events directly.
+        let touchX = 0, touchY = 0, touchT = 0, touchHandled = 0;
+        const tapAt = (x: number, view: Window | null) => {
+          const sel = view?.getSelection?.();
           if (sel && !sel.isCollapsed) return;
-          const frame = (e.view as any)?.frameElement as HTMLElement | undefined;
-          const left = frame ? frame.getBoundingClientRect().left : 0;
-          const x = left + e.clientX;
           const w = window.innerWidth;
           if (x < w * 0.3) prev(); else if (x > w * 0.7) next(); else setChrome((c) => !c);
+        };
+        const frameLeft = (view: Window | null) => ((view as any)?.frameElement as HTMLElement | undefined)?.getBoundingClientRect().left ?? 0;
+        rendition.on('touchstart', (e: TouchEvent) => { const t = e.changedTouches[0]; touchX = t.clientX; touchY = t.clientY; touchT = Date.now(); });
+        rendition.on('touchend', (e: TouchEvent) => {
+          const t = e.changedTouches[0];
+          const dx = t.clientX - touchX, dy = t.clientY - touchY, dt = Date.now() - touchT;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && dt < 700) { dx < 0 ? next() : prev(); touchHandled = Date.now(); return; }
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400) {
+            const view = (e.view as Window | null) ?? (e.target as any)?.ownerDocument?.defaultView ?? null;
+            tapAt(frameLeft(view) + t.clientX, view);
+            touchHandled = Date.now();
+          }
+        });
+        rendition.on('click', (e: MouseEvent) => {
+          if (Date.now() - touchHandled < 700) return;   // already handled as a tap or swipe
+          const view = e.view as Window | null;
+          tapAt(frameLeft(view) + e.clientX, view);
         });
         rendition.on('keyup', onKey);
 
@@ -172,9 +181,9 @@ export function Reader({ id }: { id: string }) {
       </header>
 
       <div class="reader-stage">
-        <button class="page-btn prev" aria-label="Previous page" onClick={prev} style={uiStyle}>‹</button>
+        <button class="page-btn prev" aria-label="Previous page (side)" onClick={prev} style={uiStyle}>‹</button>
         <div ref={viewRef} class="reader-view" />
-        <button class="page-btn next" aria-label="Next page" onClick={next} style={uiStyle}>›</button>
+        <button class="page-btn next" aria-label="Next page (side)" onClick={next} style={uiStyle}>›</button>
         {hint && status === 'ready' && (
           <div class="hint" role="dialog" aria-label="How to turn pages">
             <div><b>‹ Back</b><span>Tap here</span></div>
@@ -193,9 +202,11 @@ export function Reader({ id }: { id: string }) {
       </div>
 
       <footer class={`reader-bar bottom ${chrome ? '' : 'hidden'}`} style={{ background: theme.bg }}>
+        <button class="icon-btn turn" aria-label="Previous page" style={uiStyle} onClick={prev}>‹</button>
         <div class="progress" style={{ flex: 1, background: theme.line }}><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>
         {pageInfo && <span class="reader-pct mobile-hide" style={{ minWidth: 0, whiteSpace: 'nowrap' }}>{pageInfo}</span>}
         <span class="reader-pct" title={locReady ? '' : 'Estimated'}>{`${locReady ? '' : '~'}${Math.round(progress * 100)}%`}</span>
+        <button class="icon-btn turn" aria-label="Next page" style={uiStyle} onClick={next}>›</button>
       </footer>
 
       {panel === 'toc' && (

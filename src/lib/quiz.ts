@@ -1,0 +1,64 @@
+// Book-of-the-month quizzes, unlocked as the reader progresses.
+// Unlock points are a share of the book (0..1), so they work for EPUB readers and for
+// members reading elsewhere by page, whatever their edition.
+import { get, set, createStore } from 'idb-keyval';
+import { useEffect, useState } from 'preact/hooks';
+import { bundledQuizzes } from '../data/quizzes';
+
+const store = createStore('nouveau-quiz', 'kv');
+
+export interface QuizQuestion { q: string; options: string[]; answer: number; explanation?: string }
+export interface QuizSet {
+  id: string;
+  bookId: string;
+  title: string;          // e.g. "Opening chapters"
+  unlockAt: number;       // share of the book read, 0..1
+  status: 'approved' | 'draft';
+  questions: QuizQuestion[];
+}
+export interface QuizResult { score: number; total: number; at: number; answers: number[] }
+
+let remote: QuizSet[] = [];
+const listeners = new Set<() => void>();
+export function setRemoteQuizzes(q: QuizSet[]) { remote = q; listeners.forEach((l) => l()); }
+
+/** Sheet quizzes replace bundled ones for the same book. */
+export function quizzesFor(bookId: string): QuizSet[] {
+  const fromSheet = remote.filter((s) => s.bookId === bookId);
+  const list = fromSheet.length ? fromSheet : bundledQuizzes.filter((s) => s.bookId === bookId);
+  return [...list].sort((a, b) => a.unlockAt - b.unlockAt);
+}
+export const findQuiz = (id: string) => [...remote, ...bundledQuizzes].find((s) => s.id === id);
+
+export async function getResults(): Promise<Record<string, QuizResult>> { return (await get('results', store)) ?? {}; }
+export async function saveResult(id: string, r: QuizResult) {
+  const all = await getResults(); all[id] = r; await set('results', all, store);
+  window.dispatchEvent(new Event('nv:quiz'));
+}
+
+export function useQuizzes(bookId?: string) {
+  const [, tick] = useState(0);
+  const [results, setResults] = useState<Record<string, QuizResult>>({});
+  useEffect(() => {
+    const l = () => tick((n) => n + 1);
+    const r = () => getResults().then(setResults);
+    listeners.add(l); r(); window.addEventListener('nv:quiz', r);
+    return () => { listeners.delete(l); window.removeEventListener('nv:quiz', r); };
+  }, []);
+  return { sets: bookId ? quizzesFor(bookId) : [], results };
+}
+
+/** Parses rows from the sheet's Quizzes tab (sent by the sign-up script) into quiz sets. */
+export function parseSheetQuizzes(rows: { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }[], bookIdFor: (title: string) => string): QuizSet[] {
+  const sets = new Map<string, QuizSet>();
+  for (const r of rows) {
+    if (!r.q || !r.set) continue;
+    const bookId = bookIdFor(r.book);
+    const id = `${bookId}:${r.set}`.toLowerCase().replace(/[^a-z0-9:]+/g, '-');
+    if (!sets.has(id)) sets.set(id, { id, bookId, title: r.set, unlockAt: Math.min(1, Math.max(0, parseFloat(r.unlock) / 100 || 0)), status: /approved/i.test(r.status) ? 'approved' : 'draft', questions: [] });
+    const options = [r.a, r.b, r.c, r.d].filter(Boolean);
+    const answer = 'ABCD'.indexOf(String(r.answer).trim().toUpperCase().charAt(0));
+    if (options.length >= 2 && answer >= 0 && answer < options.length) sets.get(id)!.questions.push({ q: r.q, options, answer, explanation: r.explanation || undefined });
+  }
+  return [...sets.values()].filter((s) => s.questions.length);
+}

@@ -55,6 +55,7 @@ export interface RemoteContent {
   book: { title: string; author: string; blurb?: string; cover?: string };
   clubhouse?: string;
   sessions: { date: string; label: string; time: string }[];
+  quizzes?: { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }[];
 }
 export async function fetchContent(): Promise<RemoteContent | null> {
   const r = await api<RemoteContent & { ok: boolean }>({ action: 'content' });

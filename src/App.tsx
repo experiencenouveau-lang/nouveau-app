@@ -14,6 +14,7 @@ import { Reader } from './screens/Reader';
 import { Club } from './screens/Club';
 import { Settings } from './screens/Settings';
 import { Welcome } from './screens/Welcome';
+import { QuizPlay } from './screens/QuizPlay';
 
 const NAV = [
   { href: '/', label: 'Home', icon: IconHome, match: (p: string) => p === '/' },
@@ -78,7 +79,7 @@ export function App() {
     case 'library': screen = <Library tab={parts[1]} />; break;
     case 'book': screen = <BookDetail id={parts[1]} />; break;
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
-    case 'quiz': screen = <Club />; break;
+    case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
     default: screen = <Home />;
   }

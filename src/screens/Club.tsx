@@ -6,6 +6,8 @@ import { ReadingPlan, SessionRow } from '../components-club';
 import { SITE_URL } from '../lib/member';
 import { useEffect } from 'preact/hooks';
 import { trackEvent } from '../lib/track';
+import { useQuizzes } from '../lib/quiz';
+import { Progress, pct } from '../components';
 
 export function Club() {
   const { current, clubhouse } = useCatalogue();
@@ -14,6 +16,8 @@ export function Club() {
   const [adding, setAdding] = useState(false);
   const mine = current && books?.find((b) => b.catalogueId === current.id);
   useEffect(() => { trackEvent('club_viewed'); }, []);
+  const { sets, results } = useQuizzes(current?.id);
+  const progress = mine?.progress ?? 0;
 
   return (
     <div class="page">
@@ -47,11 +51,27 @@ export function Club() {
       )}
 
       <section class="section">
-        <p class="eyebrow">Quizzes</p>
-        <div class="card">
-          <p class="h3">Book of the month quiz</p>
-          <p class="text" style={{ marginTop: 6 }}>Questions by chapter range, unlocked as you read. Coming before the first meet.</p>
-        </div>
+        <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Quizzes</p>{sets.some((x) => x.status === 'draft') && <span class="small">Draft</span>}</div>
+        {sets.length ? (
+          <div class="quiz-list">
+            {sets.map((q) => {
+              const open = !!mine && progress >= q.unlockAt;
+              const r = results[q.id];
+              return (
+                <a class={`card quiz-card ${open ? '' : 'locked'}`} href={`#/quiz/${encodeURIComponent(q.id)}`}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p class="h3">{q.title}</p>
+                    <p class="small" style={{ marginTop: 2 }}>{q.questions.length} questions · {open ? (r ? `Your score: ${r.score} of ${r.total}` : 'Ready') : `Unlocks at ${pct(q.unlockAt)}`}</p>
+                    {!open && <div style={{ marginTop: 10 }}><Progress value={Math.min(1, progress / q.unlockAt)} /></div>}
+                  </div>
+                  <span class={`tag ${open ? '' : 'tag-muted'}`}>{open ? (r ? 'Retake' : 'Start') : 'Locked'}</span>
+                </a>
+              );
+            })}
+          </div>
+        ) : (
+          <div class="card"><p class="h3">Quizzes for this book are on the way</p><p class="text" style={{ marginTop: 4 }}>They unlock chapter by chapter as you read.</p></div>
+        )}
         <div class="card" style={{ marginTop: 12 }}>
           <span class="tag">League</span>
           <p class="h3" style={{ marginTop: 10 }}>League trivia</p>

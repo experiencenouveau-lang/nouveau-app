@@ -2,6 +2,7 @@
 // Settings sheet (same source as the website and the emails).
 import { useEffect, useState } from 'preact/hooks';
 import { RemoteContent, cacheContent, fetchContent, getCachedContent } from './member';
+import { parseSheetQuizzes, setRemoteQuizzes } from './quiz';
 
 export interface Session { date: string; label: string; time?: string }   // date: YYYY-MM-DD
 export interface CatalogueBook {
@@ -151,6 +152,10 @@ const listeners = new Set<() => void>();
 function apply(r: RemoteContent | null | undefined) {
   catalogue = mergeRemote(bundled, r);
   if (r?.clubhouse) clubhouse = r.clubhouse;
+  if (r?.quizzes?.length) {
+    const idFor = (title: string) => catalogue.find((b) => b.title.toLowerCase() === title.trim().toLowerCase())?.id ?? slug(title);
+    setRemoteQuizzes(parseSheetQuizzes(r.quizzes, idFor));
+  }
   listeners.forEach((l) => l());
 }
 
