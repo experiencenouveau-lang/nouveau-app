@@ -4,6 +4,7 @@ import { useBooks, useMember } from '../lib/hooks';
 import { unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
 import { STAGING, trackEvent } from '../lib/track';
+import { PassportPage } from '../components-passport';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -43,22 +44,8 @@ export function Settings() {
       <section class="section">
         <p class="eyebrow">Membership</p>
         {member ? (
-          <div class="access-card" aria-label="Access card">
-            <div class="ac-top">
-              <span class="ac-label">Access card</span>
-            </div>
-            <p class="ac-name"><span class="ac-underline">{(s.name?.trim() || member.firstName)}</span></p>
-            <dl class="ac-grid">
-              <div><dt>Status</dt><dd>{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</dd></div>
-              <div><dt>Location</dt><dd>{member.city || 'Online'}</dd></div>
-              <div><dt>{member.status === 'waitlist' && !member.pioneer ? 'Signed up' : 'Member since'}</dt><dd>{member.since ? new Date(member.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not recorded'}</dd></div>
-            </dl>
-            <div class="ac-foot">
-              <img src="brand/nouveau-wordmark-white.svg" alt="Nouveau" class="ac-wordmark" />
-              <button class="ac-unlink" onClick={() => setConfirming('unlink')}>Unlink this device</button>
-            </div>
-            {member.sample && <p class="ac-note">{STAGING ? 'Testing copy' : 'Preview sample'}</p>}
-          </div>
+          <PassportPage member={member} name={s.name?.trim() || member.firstName} books={books} onUnlink={() => setConfirming('unlink')}
+            note={member.sample ? (STAGING ? 'Testing copy' : 'Preview sample') : undefined} />
         ) : (
           <div class="card">
             <p class="h3">Link your membership</p>

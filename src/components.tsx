@@ -104,7 +104,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
     const id = newId();
     await upsertBook({
       id, title: title.trim(), author: author.trim() || 'Unknown author', shelf, kind: 'elsewhere', catalogueId, coverUrl,
-      totalPages: t, currentPage: Math.min(c, t), progress: Math.min(c, t) / t, addedAt: Date.now(), lastReadAt: c ? Date.now() : undefined,
+      totalPages: t, currentPage: Math.min(c, t), progress: Math.min(c, t) / t, addedAt: Date.now(), lastReadAt: c ? Date.now() : undefined, finishedAt: c >= t ? Date.now() : undefined,
     });
     trackEvent('book_added', `elsewhere · ${shelf}`);
     onClose();
