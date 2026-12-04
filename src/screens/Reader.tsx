@@ -4,6 +4,7 @@ import { Book, Settings, addReadingSeconds, getBook, getFile, getLocations, getS
 import { go } from '../lib/router';
 import { IconBack, IconClose, IconToc, IconType } from '../lib/icons';
 import { Sheet } from '../components';
+import { trackEvent } from '../lib/track';
 
 const THEMES = {
   light: { bg: '#FFFFFF', fg: '#1F2440', ui: '#28326F', line: '#E4E6EF' },
@@ -103,6 +104,7 @@ export function Reader({ id }: { id: string }) {
         await rendition.display(b.cfi || undefined);
         if (cancelled) return;
         setStatus('ready');
+        trackEvent('reader_opened', b.title.slice(0, 60));
         if (!s.readerHintSeen) setHint(true);
 
         // Locations give an accurate percentage; generate once, then cache.

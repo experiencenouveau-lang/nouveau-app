@@ -264,3 +264,12 @@ img { display: block; max-width: 100%; }
 .hint b { font-weight: 500; font-size: 15px; }
 .hint .btn { background: #fff; color: var(--navy); margin-top: 12px; }
 @media (max-width: 599px) { .mobile-hide { display: none; } }
+
+/* Testing copy: feedback */
+.fbk-btn { position: fixed; right: 16px; bottom: calc(var(--safe-bottom) + 16px); z-index: 40; padding: 11px 18px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgba(40,50,111,.25); }
+.fbk-panel { position: fixed; right: 16px; bottom: calc(var(--safe-bottom) + 72px); z-index: 41; width: min(360px, calc(100vw - 32px)); padding: 18px; border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 16px 48px rgba(40,50,111,.25); }
+.fbk-panel textarea { width: 100%; resize: vertical; }
+.fbk-rate { display: flex; gap: 6px; margin: 14px 0 10px; }
+.fbk-rate button { flex: 1; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; font-weight: 500; }
+.fbk-rate button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+@media (max-width: 899px) { .fbk-btn.raised { bottom: calc(var(--nav-h) + var(--safe-bottom) + 14px); } .fbk-panel.raised { bottom: calc(var(--nav-h) + var(--safe-bottom) + 70px); } }

@@ -5,7 +5,8 @@ import { importEpub } from './lib/epub';
 import { useCover } from './lib/hooks';
 import { go } from './lib/router';
 import { IconBook, IconUpload } from './lib/icons';
-import { SITE_URL, requestLink } from './lib/member';
+import { SITE_URL, requestLink, saveMember, sampleMember } from './lib/member';
+import { STAGING, sendFeedback, testerName, trackEvent } from './lib/track';
 
 export function Cover({ book, title, author, url }: { book?: Book; title?: string; author?: string; url?: string }) {
   const stored = useCover(book);
@@ -87,6 +88,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
     setBusy(true); setError('');
     try {
       const book = await importEpub(f, { shelf, catalogueId });
+      trackEvent('book_added', `epub · ${shelf}`);
       onClose();
       go(`/read/${book.id}`);
     } catch (err) {
@@ -104,6 +106,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
       id, title: title.trim(), author: author.trim() || 'Unknown author', shelf, kind: 'elsewhere', catalogueId, coverUrl,
       totalPages: t, currentPage: Math.min(c, t), progress: Math.min(c, t) / t, addedAt: Date.now(), lastReadAt: c ? Date.now() : undefined,
     });
+    trackEvent('book_added', `elsewhere · ${shelf}`);
     onClose();
     go(`/book/${id}`);
   }
@@ -169,6 +172,7 @@ export function UpdatePageSheet({ book, onClose }: { book: Book; onClose: () => 
     const total = book.totalPages ?? 1;
     const p = Math.max(0, Math.min(total, Number(page)));
     await patchBook(book.id, { currentPage: p, progress: p / total, lastReadAt: Date.now(), finishedAt: p >= total ? Date.now() : undefined });
+    trackEvent('page_updated', `${Math.round((p / total) * 100)}%`);
     onClose();
   }
   return (
@@ -208,6 +212,15 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
   async function submit(e: Event) {
     e.preventDefault();
     setState('sending');
+    if (STAGING) {
+      // Testing copy: the sign-up script isn't connected, so link a simulated member named after the tester.
+      await saveMember({ ...sampleMember(), firstName: testerName || 'Tester', city: '', pioneer: false });
+      trackEvent('member_linked', 'simulated');
+      const { getSettings, saveSettings } = await import('./lib/db');
+      const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true });
+      location.hash = '#/';
+      return;
+    }
     try { await requestLink(email); setState('sent'); } catch { setState('error'); }
   }
   if (state === 'sent') return (
@@ -226,8 +239,44 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
           <button class="btn" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email my link'}</button>
         </div>
       </div>
+      {STAGING && <p class="small" style={{ marginTop: 10 }}>Testing copy: no email is sent. Your membership is linked straight away with your tester name, the way the real link would bring in your sign-up name.</p>}
       {state === 'error' && <p class="text" style={{ marginTop: 10, color: '#B4441A' }}>Couldn't reach Nouveau right now. Check your connection and try again.</p>}
       <p class="small" style={{ marginTop: 12 }}>Not a member yet? <a class="link" href={`${SITE_URL}/#join`} target="_blank" rel="noopener">Join on the website</a></p>
     </form>
+  );
+}
+
+/* Testing copy only: feedback button and panel. */
+export function FeedbackWidget({ raised = true }: { raised?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState('');
+  const [msg, setMsg] = useState('');
+  const [note, setNote] = useState('');
+  if (!STAGING) return null;
+  async function send() {
+    if (!rating && !msg.trim()) { setNote('Add a rating or a few words first.'); return; }
+    const ok = await sendFeedback(rating, msg.trim());
+    setNote(ok ? 'Thank you, sent.' : "Couldn't send. Check your connection and try again.");
+    if (ok) { setMsg(''); setRating(''); }
+  }
+  return (
+    <>
+      <button class={`fbk-btn ${raised ? 'raised' : ''}`} onClick={() => { setOpen(!open); setNote(''); }}>Feedback</button>
+      {open && (
+        <div class={`fbk-panel ${raised ? 'raised' : ''}`} role="dialog" aria-label="Send feedback">
+          <p class="h3">How is the app working for you?</p>
+          <p class="text" style={{ marginTop: 4, fontSize: 14 }}>What confused you, what broke, what you liked, or what you expected to find.</p>
+          <div class="fbk-rate" role="group" aria-label="Rating from 1 to 5">
+            {['1', '2', '3', '4', '5'].map((r) => <button aria-pressed={rating === r} onClick={() => setRating(r)}>{r}</button>)}
+          </div>
+          <textarea class="input" rows={4} aria-label="Your feedback" placeholder="Tell us what happened" value={msg} onInput={(e) => setMsg((e.target as HTMLTextAreaElement).value)} />
+          <div class="actions" style={{ marginTop: 12 }}>
+            <button class="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>Close</button>
+            <button class="btn btn-sm" onClick={send}>Send</button>
+          </div>
+          {note && <p class="small" role="status" style={{ marginTop: 10 }}>{note}</p>}
+        </div>
+      )}
+    </>
   );
 }

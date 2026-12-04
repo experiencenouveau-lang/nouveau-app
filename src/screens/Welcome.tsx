@@ -1,15 +1,17 @@
 import { useState } from 'preact/hooks';
 import { getSettings, saveSettings } from '../lib/db';
 import { LinkMembership } from '../components';
+import { STAGING, testerName, trackEvent } from '../lib/track';
 
 /** First run: link the website membership, or continue as a guest with a name. */
 export function Welcome() {
   const [mode, setMode] = useState<'choose' | 'link' | 'guest'>('choose');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(STAGING ? testerName : '');
 
   async function finish(e?: Event) {
     e?.preventDefault();
     const s = await getSettings();
+    trackEvent(mode === 'guest' ? 'onboard_guest' : 'onboard_skip', name.trim() ? 'named' : '');
     await saveSettings({ ...s, onboarded: true, name: name.trim() || s.name });
     location.hash = '#/';
   }
@@ -22,7 +24,7 @@ export function Welcome() {
 
       {mode === 'choose' && (
         <div style={{ marginTop: 36, display: 'grid', gap: 10 }}>
-          <button class="btn" onClick={() => setMode('link')}>I've signed up on the website</button>
+          <button class="btn" onClick={() => { setMode('link'); trackEvent('onboard_link_start'); }}>I've signed up on the website</button>
           <button class="btn btn-ghost" onClick={() => setMode('guest')}>Continue without linking</button>
         </div>
       )}

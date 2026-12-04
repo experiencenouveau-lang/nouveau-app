@@ -4,6 +4,8 @@ import { useBooks, useMember } from '../lib/hooks';
 import { AddBookSheet, Cover, FooterIcon, LinkMembership } from '../components';
 import { ReadingPlan, SessionRow } from '../components-club';
 import { SITE_URL } from '../lib/member';
+import { useEffect } from 'preact/hooks';
+import { trackEvent } from '../lib/track';
 
 export function Club() {
   const { current, clubhouse } = useCatalogue();
@@ -11,6 +13,7 @@ export function Club() {
   const member = useMember();
   const [adding, setAdding] = useState(false);
   const mine = current && books?.find((b) => b.catalogueId === current.id);
+  useEffect(() => { trackEvent('club_viewed'); }, []);
 
   return (
     <div class="page">

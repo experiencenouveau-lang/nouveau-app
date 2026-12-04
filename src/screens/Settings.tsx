@@ -3,6 +3,7 @@ import { Settings as S, getSettings, saveSettings } from '../lib/db';
 import { useBooks, useMember } from '../lib/hooks';
 import { unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
+import { trackEvent } from '../lib/track';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -19,6 +20,7 @@ export function Settings() {
   async function saveName(e: Event) {
     e.preventDefault();
     await update({ name: nameDraft.trim() || undefined });
+    trackEvent(nameDraft.trim() ? 'name_override' : 'name_reset');
     setToast(nameDraft.trim() ? 'Name saved' : member ? `Using your sign-up name, ${member.firstName}` : 'Name cleared');
   }
 

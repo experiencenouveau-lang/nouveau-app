@@ -2,10 +2,21 @@ import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+const stagingHtml = {
+  name: 'staging-html',
+  transformIndexHtml(html: string) {
+    return html
+      .replace('<title>Nouveau</title>', '<title>Nouveau (staging)</title>\n<meta name="robots" content="noindex, nofollow">')
+      .replace('<script type="module"', '<script src="config.js"></script>\n<script type="module"');
+  },
+};
+
+export default defineConfig(({ mode }) => ({
   base: './',
+  build: { outDir: mode === 'staging' ? 'dist-staging' : 'dist' },
   plugins: [
     preact(),
+    ...(mode === 'staging' ? [stagingHtml] : []),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon-180.png', 'baba-segi-cover.jpg', 'brand/*.svg'],
@@ -27,7 +38,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        globIgnores: ['config.js'],
+        runtimeCaching: [{ urlPattern: /config\.js$/, handler: 'NetworkFirst' }],
       },
     }),
   ],
-});
+}));

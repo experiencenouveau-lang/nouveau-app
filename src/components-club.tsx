@@ -2,6 +2,7 @@ import { Book } from './lib/db';
 import { CatalogueBook, Session, calendarUrl, formatDate, planStatus, sessionTimeLabel, todayIso } from './lib/catalogue';
 import { IconCalendar } from './lib/icons';
 import { Progress, pct } from './components';
+import { trackEvent } from './lib/track';
 
 export function SessionRow({ s, book, clubhouse }: { s: Session; book: CatalogueBook; clubhouse: string }) {
   const t = sessionTimeLabel(s);
@@ -14,8 +15,8 @@ export function SessionRow({ s, book, clubhouse }: { s: Session; book: Catalogue
       <span class="when">{t.local}{t.wat ? ` · ${t.wat}` : ''}</span>
       {!past && (
         <span class="acts">
-          {cal && <a href={cal} target="_blank" rel="noopener"><IconCalendar />Add to calendar</a>}
-          <a href={clubhouse} target="_blank" rel="noopener">Join on Clubhouse →</a>
+          {cal && <a href={cal} target="_blank" rel="noopener" onClick={() => trackEvent('calendar_click', s.label)}><IconCalendar />Add to calendar</a>}
+          <a href={clubhouse} target="_blank" rel="noopener" onClick={() => trackEvent('clubhouse_click', s.label)}>Join on Clubhouse →</a>
         </span>
       )}
     </div>

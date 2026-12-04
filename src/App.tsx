@@ -5,7 +5,8 @@ import { initCatalogue } from './lib/catalogue';
 import { getSettings, saveSettings } from './lib/db';
 import { linkWithKey, refreshMember, sampleMember, saveMember } from './lib/member';
 import { useMember, useSettings } from './lib/hooks';
-import { Toast } from './components';
+import { FeedbackWidget, Toast } from './components';
+import { trackVisit } from './lib/track';
 import { Home } from './screens/Home';
 import { Library } from './screens/Library';
 import { BookDetail, ClubBookDetail } from './screens/BookDetail';
@@ -62,11 +63,13 @@ export function App() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
+  useEffect(() => { trackVisit(); }, [path]);
+
   if (!settings || member === undefined) return null;
   const parts = path.split('/').filter(Boolean);
 
   // First run: link the membership or continue as a guest.
-  if (!settings.onboarded && !member && !linking) return <Welcome />;
+  if (!settings.onboarded && !member && !linking) return <><Welcome /><FeedbackWidget raised={false} /></>;
 
   if (parts[0] === 'read' && parts[1]) return <Reader id={parts[1]} />;
 
@@ -94,6 +97,7 @@ export function App() {
           <a class="tab" href={`#${n.href}`} aria-current={n.match(path) ? 'page' : undefined}><n.icon />{n.label}<span class="tab-dot" /></a>
         ))}
       </nav>
+      <FeedbackWidget />
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
     </div>
   );
