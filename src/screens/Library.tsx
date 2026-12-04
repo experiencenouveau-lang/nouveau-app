@@ -2,6 +2,9 @@ import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { useCatalogue } from '../lib/catalogue';
 import { SITE_URL } from '../lib/member';
+
+// Turn on once league.html is live on the website (next website batch).
+const LEAGUE_SIGNUP_LIVE = false;
 import { go } from '../lib/router';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -64,13 +67,13 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
                 </li>
               ))}
             </ol>
-            <p class="small" style={{ marginTop: 16 }}>Points: 3 for a quarterly trivia win, 1 for taking part. <a class="link" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club →</a></p>
+            <p class="small" style={{ marginTop: 16 }}>Points: 3 for a quarterly trivia win, 1 for taking part. {LEAGUE_SIGNUP_LIVE ? <a class="link" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club →</a> : <span>Club sign-up opens soon.</span>}</p>
           </>
         ) : (
           <div class="empty">
             <p class="h3">The League is forming</p>
             <p class="text">Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved.</p>
-            <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a>
+            {LEAGUE_SIGNUP_LIVE ? <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a> : <span class="tag tag-muted">League sign-up opens soon</span>}
           </div>
         ))}
 
