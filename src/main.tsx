@@ -10,6 +10,14 @@ import { App } from './App';
 render(<App />, document.getElementById('app')!);
 
 // Offline support: register the service worker when served over http(s).
+// The testing copy skips it (and removes any earlier one) so testers always get the latest build.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+  if (import.meta.env.MODE === 'staging') {
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      if (!regs.length) return;
+      Promise.all(regs.map((r) => r.unregister())).then(() => caches?.keys?.().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))).then(() => location.reload());
+    }).catch(() => {});
+  } else {
+    import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+  }
 }

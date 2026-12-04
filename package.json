@@ -6,7 +6,7 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit -p .",
-    "build:staging": "vite build --mode staging && cp staging/config.js dist-staging/ && touch dist-staging/.nojekyll"
+    "build:staging": "vite build --mode staging && cp staging/config.js staging/sw.js dist-staging/ && rm -f dist-staging/workbox-*.js && touch dist-staging/.nojekyll"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.3.0",
