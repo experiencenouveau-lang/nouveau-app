@@ -4,6 +4,9 @@
  * then Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
  * The web app address goes in staging/config.js in the nouveau-app repo.
  */
+var SHEET_ID = '1yutHHHPdy3ojQyJ3MD8DYJ4VrYSWsaWvqKMmxdP_0T0';  // Nouveau app staging tracker
+function book_() { return SpreadsheetApp.openById(SHEET_ID); }
+
 var TABS = {
   visit:    { name: 'Visits',   head: ['Time', 'Tester', 'Screen', 'Device', 'Time zone', 'Referrer'] },
   event:    { name: 'Events',   head: ['Time', 'Tester', 'Event', 'Detail', 'Screen', 'Device'] },
@@ -11,7 +14,7 @@ var TABS = {
 };
 
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = book_();
   var first = ss.getSheets()[0];
   if (ss.getSheetByName(TABS.visit.name) === null && first.getLastRow() === 0) first.setName(TABS.visit.name);
   Object.keys(TABS).forEach(function (k) { tab_(ss, TABS[k]); });
@@ -80,7 +83,7 @@ function doPost(e) {
     var d = JSON.parse(e.postData.contents || '{}');
     var t = TABS[d.type];
     if (!t) return out_('ignored');
-    var sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), t);
+    var sh = tab_(book_(), t);
     var when = new Date(), row;
     if (d.type === 'visit') row = [when, clean_(d.tester, 40), clean_(d.screen, 40), clean_(d.device, 20), clean_(d.tz, 40), clean_(d.referrer, 200)];
     if (d.type === 'event') row = [when, clean_(d.tester, 40), clean_(d.event, 40), clean_(d.detail, 200), clean_(d.screen, 40), clean_(d.device, 20)];
