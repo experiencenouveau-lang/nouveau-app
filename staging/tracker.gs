@@ -152,3 +152,23 @@ function leaderboard_(book, closesParam) {
 }
 
 function out_(msg) { return ContentService.createTextOutput(msg).setMimeType(ContentService.MimeType.TEXT); }
+
+/* ---------- test helpers (run from the editor) ---------- */
+
+/** Closes the leaderboard as of yesterday, to test the King/Queen pick. Run reopenLeaderboard() after. */
+function closeLeaderboardNow() { config_('Leaderboard closes', new Date(Date.now() - 864e5)); }
+function reopenLeaderboard() { config_('Leaderboard closes', ''); }
+function config_(key, value) {
+  var cfg = book_().getSheetByName('Config');
+  var rows = cfg.getRange(1, 1, Math.max(1, cfg.getLastRow()), 2).getValues();
+  for (var i = 0; i < rows.length; i++) if (rows[i][0] === key) { cfg.getRange(i + 1, 2).setValue(value); return; }
+  cfg.appendRow([key, value]);
+}
+
+/** Removes the claude-check test rows from Scores and Picks so testers start from a clean board. */
+function clearTestRows() {
+  ['Scores', 'Picks'].forEach(function (name) {
+    var sh = book_().getSheetByName(name); if (!sh) return;
+    for (var r = sh.getLastRow(); r >= 2; r--) if (sh.getRange(r, 2).getValue() === 'claude-check') sh.deleteRow(r);
+  });
+}
