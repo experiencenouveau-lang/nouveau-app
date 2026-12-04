@@ -3,7 +3,7 @@ import { Settings as S, getSettings, saveSettings } from '../lib/db';
 import { useBooks, useMember } from '../lib/hooks';
 import { unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
-import { trackEvent } from '../lib/track';
+import { STAGING, trackEvent } from '../lib/track';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -43,15 +43,21 @@ export function Settings() {
       <section class="section">
         <p class="eyebrow">Membership</p>
         {member ? (
-          <div class="card">
-            <p class="h3">Linked to your sign-up</p>
-            <div class="member-line">
-              <span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span>
-              {member.city && <span class="tag">{member.city}</span>}
-              {member.since && <span class="tag">Since {new Date(member.since).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span>}
+          <div class="access-card" aria-label="Access card">
+            <div class="ac-top">
+              <span class="ac-label">Access card</span>
             </div>
-            <p class="text" style={{ marginTop: 12 }}>Sign-up name: {member.firstName}{member.sample ? ' (preview sample)' : ''}</p>
-            <button class="small" style={{ marginTop: 14 }} onClick={() => setConfirming('unlink')}>Unlink this device</button>
+            <p class="ac-name"><span class="ac-underline">{(s.name?.trim() || member.firstName)}</span></p>
+            <dl class="ac-grid">
+              <div><dt>Status</dt><dd>{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</dd></div>
+              <div><dt>Location</dt><dd>{member.city || 'Online'}</dd></div>
+              <div><dt>{member.status === 'waitlist' && !member.pioneer ? 'Signed up' : 'Member since'}</dt><dd>{member.since ? new Date(member.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not recorded'}</dd></div>
+            </dl>
+            <div class="ac-foot">
+              <img src="brand/nouveau-wordmark-white.svg" alt="Nouveau" class="ac-wordmark" />
+              <button class="ac-unlink" onClick={() => setConfirming('unlink')}>Unlink this device</button>
+            </div>
+            {member.sample && <p class="ac-note">{STAGING ? 'Testing copy' : 'Preview sample'}</p>}
           </div>
         ) : (
           <div class="card">
