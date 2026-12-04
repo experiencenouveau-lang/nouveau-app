@@ -5,6 +5,7 @@ import { importEpub } from './lib/epub';
 import { useCover } from './lib/hooks';
 import { go } from './lib/router';
 import { IconBook, IconUpload } from './lib/icons';
+import { SITE_URL, requestLink } from './lib/member';
 
 export function Cover({ book, title, author, url }: { book?: Book; title?: string; author?: string; url?: string }) {
   const stored = useCover(book);
@@ -68,8 +69,8 @@ export function FooterIcon() {
 }
 
 /* Add a book: import an EPUB, or track a book being read elsewhere. */
-export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetTitle, presetAuthor, coverUrl }: {
-  onClose: () => void; shelf?: Shelf; catalogueId?: string; presetTitle?: string; presetAuthor?: string; coverUrl?: string;
+export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetTitle, presetAuthor, coverUrl, preferElsewhere = false }: {
+  onClose: () => void; shelf?: Shelf; catalogueId?: string; presetTitle?: string; presetAuthor?: string; coverUrl?: string; preferElsewhere?: boolean;
 }) {
   const [mode, setMode] = useState<'choose' | 'elsewhere'>('choose');
   const [busy, setBusy] = useState(false);
@@ -113,6 +114,18 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
         <>
           <p class="eyebrow">Add a book</p>
           <h2 class="h2">{presetTitle ? `How are you reading ${presetTitle}?` : 'How are you reading it?'}</h2>
+          {preferElsewhere ? <>
+          <button class="choice" onClick={() => setMode('elsewhere')}>
+            <IconBook />
+            <span><span class="h3" style={{ display: 'block' }}>I'm reading it elsewhere</span>
+              <span class="text">Paper, Kindle or Apple Books. Log your page and the app tracks your pace against the club.</span></span>
+          </button>
+          <button class="choice" onClick={() => fileRef.current?.click()} disabled={busy}>
+            <IconUpload />
+            <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Opening…' : 'Read it here'}</span>
+              <span class="text">Import a DRM-free EPUB from your device. It stays on this device.</span></span>
+          </button>
+          </> : <>
           <button class="choice" onClick={() => fileRef.current?.click()} disabled={busy}>
             <IconUpload />
             <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Opening…' : 'Read it here'}</span>
@@ -121,8 +134,9 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
           <button class="choice" onClick={() => setMode('elsewhere')}>
             <IconBook />
             <span><span class="h3" style={{ display: 'block' }}>I'm reading it elsewhere</span>
-              <span class="text">Paper, Kindle or Apple Books. Log your page and Nouveau tracks your progress.</span></span>
+              <span class="text">Paper, Kindle or Apple Books. Log your page and the app tracks your pace against the club.</span></span>
           </button>
+          </>}
           <input ref={fileRef} type="file" accept=".epub,application/epub+zip" hidden onChange={onFile} />
           {error && <p class="text" style={{ marginTop: 14, color: '#B4441A' }}>{error}</p>}
           <div class="actions"><button class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button></div>
@@ -184,5 +198,36 @@ export function ConfirmSheet({ title, text, action, onConfirm, onClose }: { titl
         <button class="btn btn-sm" style={{ background: '#B4441A' }} onClick={onConfirm}>{action}</button>
       </div>
     </Sheet>
+  );
+}
+
+/* Ask the sign-up script to email the personal app link. */
+export function LinkMembership({ compact = false }: { compact?: boolean }) {
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  async function submit(e: Event) {
+    e.preventDefault();
+    setState('sending');
+    try { await requestLink(email); setState('sent'); } catch { setState('error'); }
+  }
+  if (state === 'sent') return (
+    <div class="notice">
+      <p class="h3">Check your inbox</p>
+      <p class="text" style={{ marginTop: 4 }}>If {email} is signed up with Nouveau, your personal app link is on its way. Open it on this device.</p>
+    </div>
+  );
+  return (
+    <form onSubmit={submit}>
+      <div class="field" style={{ marginTop: compact ? 0 : 16 }}>
+        <label for="link-email">The email you signed up with</label>
+        <div class="row" style={{ gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
+          <input id="link-email" class="input" style={{ flex: '1 1 220px' }} type="email" required autoComplete="email" placeholder="you@example.com"
+            value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
+          <button class="btn" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email my link'}</button>
+        </div>
+      </div>
+      {state === 'error' && <p class="text" style={{ marginTop: 10, color: '#B4441A' }}>Couldn't reach Nouveau right now. Check your connection and try again.</p>}
+      <p class="small" style={{ marginTop: 12 }}>Not a member yet? <a class="link" href={`${SITE_URL}/#join`} target="_blank" rel="noopener">Join on the website</a></p>
+    </form>
   );
 }

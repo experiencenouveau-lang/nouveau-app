@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
-import { removeBook } from '../lib/db';
-import { catalogue, clubhouseUrl, formatDate } from '../lib/catalogue';
+import { patchBook, removeBook } from '../lib/db';
+import { useCatalogue } from '../lib/catalogue';
+import { ReadingPlan, SessionRow } from '../components-club';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
 import { AddBookSheet, ConfirmSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
@@ -20,6 +21,7 @@ export function BookDetail({ id }: { id: string }) {
   const books = useBooks();
   const [updating, setUpdating] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const { catalogue } = useCatalogue();
   if (!books) return null;
   const book = books.find((b) => b.id === id);
   if (!book) return <div class="page"><Back /><p class="text">This book is no longer on this device.</p></div>;
@@ -47,6 +49,9 @@ export function BookDetail({ id }: { id: string }) {
             {book.kind === 'epub'
               ? <a class="btn" href={`#/read/${book.id}`}>{book.progress > 0 ? 'Continue reading' : 'Start reading'}</a>
               : <button class="btn" onClick={() => setUpdating(true)}>Update page</button>}
+            {book.finishedAt
+              ? <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: undefined })}>Mark as reading</button>
+              : <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: Date.now(), progress: 1, currentPage: book.totalPages ?? book.currentPage })}>Mark as finished</button>}
           </div>
           <p class="small" style={{ marginTop: 16 }}>{book.kind === 'epub' ? 'Stored on this device.' : 'Reading elsewhere. Progress logged by page.'}</p>
         </div>
@@ -64,10 +69,10 @@ export function BookDetail({ id }: { id: string }) {
 export function ClubBookDetail({ id }: { id: string }) {
   const books = useBooks();
   const [adding, setAdding] = useState(false);
+  const { catalogue, clubhouse } = useCatalogue();
   const c = catalogue.find((x) => x.id === id);
   if (!c) return <div class="page"><Back /><p class="text">Book not found.</p></div>;
   const mine = books?.find((b) => b.catalogueId === c.id);
-  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <div class="page">
@@ -87,21 +92,20 @@ export function ClubBookDetail({ id }: { id: string }) {
         </div>
       </div>
 
+      {mine && (
+        <section class="section">
+          <p class="eyebrow">Reading plan</p>
+          <ReadingPlan book={c} mine={mine} />
+        </section>
+      )}
+
       <section class="section">
         <p class="eyebrow">Sessions</p>
-        <ul class="list">
-          {c.sessions.map((s) => (
-            <li style={{ opacity: s.date < today ? 0.5 : 1 }}>
-              <span><span class="h3" style={{ display: 'block', fontWeight: 400 }}>{s.label}</span><span class="small">{s.time ?? 'Time to be announced'}</span></span>
-              <span class="tag">{formatDate(s.date)}</span>
-            </li>
-          ))}
-        </ul>
-        <a class="link" href={clubhouseUrl} target="_blank" rel="noopener" style={{ display: 'inline-block', marginTop: 16 }}>Join the sessions on Clubhouse →</a>
+        <div>{c.sessions.map((s) => <SessionRow s={s} book={c} clubhouse={clubhouse} />)}</div>
       </section>
 
       <FooterIcon />
-      {adding && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={c.id} presetTitle={c.title} presetAuthor={c.author} coverUrl={c.coverUrl} />}
+      {adding && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={c.id} presetTitle={c.title} presetAuthor={c.author} coverUrl={c.coverUrl} preferElsewhere />}
     </div>
   );
 }

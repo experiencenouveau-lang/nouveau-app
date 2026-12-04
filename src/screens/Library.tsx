@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
-import { catalogue } from '../lib/catalogue';
+import { useCatalogue } from '../lib/catalogue';
 import { go } from '../lib/router';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -13,6 +13,8 @@ const TABS = [
 export function Library({ tab = 'nouveau' }: { tab?: string }) {
   const books = useBooks();
   const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState<'reading' | 'finished' | 'all'>('reading');
+  const { catalogue } = useCatalogue();
   const active = TABS.some((t) => t.id === tab) ? tab : 'nouveau';
 
   return (
@@ -30,7 +32,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
       </div>
 
       <div class="section" style={{ marginTop: 28 }}>
-        {active === 'nouveau' && (
+        {active === 'nouveau' && (<>
+          <p class="eyebrow">Books of the month</p>
           <div class="grid-books">
             {catalogue.filter((c) => c.shelf === 'nouveau').map((c) => {
               const mine = books?.find((b) => b.catalogueId === c.id);
@@ -45,7 +48,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
               );
             })}
           </div>
-        )}
+          <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
+        </>)}
 
         {active === 'league' && (
           <div class="empty">
@@ -55,7 +59,20 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
         )}
 
         {active === 'mine' && books && (books.length ? (
-          <div class="grid-books">{books.map((b) => <BookTile book={b} />)}</div>
+          <>
+            <div class="chips" style={{ marginBottom: 24 }}>
+              {(['reading', 'finished', 'all'] as const).map((f) => (
+                <button class="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {f === 'reading' ? 'Reading' : f === 'finished' ? 'Finished' : 'All'} · {books.filter((b) => f === 'all' || (f === 'finished') === !!b.finishedAt).length}
+                </button>
+              ))}
+            </div>
+            {(() => {
+              const list = books.filter((b) => filter === 'all' || (filter === 'finished') === !!b.finishedAt);
+              return list.length ? <div class="grid-books">{list.map((b) => <BookTile book={b} />)}</div>
+                : <p class="text">{filter === 'finished' ? 'Books you finish will appear here.' : 'Nothing in progress. Pick something from the shelf.'}</p>;
+            })()}
+          </>
         ) : (
           <div class="empty">
             <p class="h3">Your shelf is empty</p>

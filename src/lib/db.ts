@@ -28,7 +28,9 @@ export interface Book {
 export interface Settings {
   fontSize: number;          // percent
   theme: 'light' | 'sepia' | 'dark';
-  name?: string;
+  name?: string;             // name set in the app; overrides the sign-up name
+  onboarded?: boolean;
+  readerHintSeen?: boolean;
 }
 
 export const defaultSettings: Settings = { fontSize: 100, theme: 'light' };
@@ -73,6 +75,7 @@ export async function getSettings(): Promise<Settings> {
 }
 export async function saveSettings(s: Settings) {
   await set('settings', s, store);
+  window.dispatchEvent(new Event('nv:settings'));
 }
 
 // Reading time: minutes per day, keyed YYYY-MM-DD (device local time).

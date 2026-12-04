@@ -28,6 +28,8 @@ export function Reader({ id }: { id: string }) {
   const [chapter, setChapter] = useState('');
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [locReady, setLocReady] = useState(false);
+  const [pageInfo, setPageInfo] = useState('');
+  const [hint, setHint] = useState(false);
 
   // Open the book.
   useEffect(() => {
@@ -64,13 +66,18 @@ export function Reader({ id }: { id: string }) {
 
         rendition.on('relocated', (loc: any) => {
           const cfi = loc.start.cfi;
-          const p = epub.locations.length() ? epub.locations.percentageFromCfi(cfi) : (loc.start.percentage ?? 0);
+          // Until page locations are ready, estimate from the chapter position.
+          const spineLen = (epub.spine as any).length || (epub.spine as any).spineItems?.length || 1;
+          const d = loc.start.displayed ?? { page: 1, total: 1 };
+          const estimate = Math.min(1, (loc.start.index + (d.page - 1) / Math.max(1, d.total)) / spineLen);
+          const p = epub.locations.length() ? epub.locations.percentageFromCfi(cfi) : estimate;
+          setPageInfo(d.total > 1 ? `Page ${d.page} of ${d.total} in chapter` : '');
           const item = epub.navigation?.get(loc.start.href);
           const label = item?.label?.trim() ?? '';
           setChapter(label);
-          setProgress((prev) => (epub.locations.length() ? p : prev));
-          const patch: Partial<Book> = { cfi, chapter: label, lastReadAt: Date.now() };
-          if (epub.locations.length()) { patch.progress = p; if (loc.atEnd) { patch.progress = 1; patch.finishedAt = Date.now(); } }
+          setProgress(p);
+          const patch: Partial<Book> = { cfi, chapter: label, lastReadAt: Date.now(), progress: p };
+          if (loc.atEnd) { patch.progress = 1; patch.finishedAt = Date.now(); }
           patchBook(id, patch);
         });
 
@@ -96,6 +103,7 @@ export function Reader({ id }: { id: string }) {
         await rendition.display(b.cfi || undefined);
         if (cancelled) return;
         setStatus('ready');
+        if (!s.readerHintSeen) setHint(true);
 
         // Locations give an accurate percentage; generate once, then cache.
         const cached = await getLocations(id);
@@ -165,6 +173,14 @@ export function Reader({ id }: { id: string }) {
         <button class="page-btn prev" aria-label="Previous page" onClick={prev} style={uiStyle}>‹</button>
         <div ref={viewRef} class="reader-view" />
         <button class="page-btn next" aria-label="Next page" onClick={next} style={uiStyle}>›</button>
+        {hint && status === 'ready' && (
+          <div class="hint" role="dialog" aria-label="How to turn pages">
+            <div><b>‹ Back</b><span>Tap here</span></div>
+            <div><b>Menu</b><span>Tap the middle to show or hide the bars. Swipe also turns pages.</span>
+              <button class="btn btn-sm" onClick={() => { setHint(false); if (settings) { const n = { ...settings, readerHintSeen: true }; setSettings(n); saveSettings(n); } }}>Got it</button></div>
+            <div><b>Next ›</b><span>Tap here</span></div>
+          </div>
+        )}
         {status !== 'ready' && (
           <div class="reader-msg">
             {status === 'loading' && <p class="small">Opening book…</p>}
@@ -176,7 +192,8 @@ export function Reader({ id }: { id: string }) {
 
       <footer class={`reader-bar bottom ${chrome ? '' : 'hidden'}`} style={{ background: theme.bg }}>
         <div class="progress" style={{ flex: 1, background: theme.line }}><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-        <span class="reader-pct">{locReady ? `${Math.round(progress * 100)}%` : '…'}</span>
+        {pageInfo && <span class="reader-pct mobile-hide" style={{ minWidth: 0, whiteSpace: 'nowrap' }}>{pageInfo}</span>}
+        <span class="reader-pct" title={locReady ? '' : 'Estimated'}>{`${locReady ? '' : '~'}${Math.round(progress * 100)}%`}</span>
       </footer>
 
       {panel === 'toc' && (

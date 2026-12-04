@@ -13,3 +13,6 @@ export const IconUpload = () => (<svg viewBox="0 0 24 24" {...P}><path d="M12 15
 export const IconBook = () => (<svg viewBox="0 0 24 24" {...P}><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg>);
 export const IconChevron = () => (<svg viewBox="0 0 24 24" {...P}><path d="M9 5l7 7-7 7" /></svg>);
 export const IconBell = () => (<svg viewBox="0 0 24 24" {...P}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></svg>);
+export const IconClub = () => (<svg viewBox="0 0 24 24" {...P}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9.5" r="2.4" /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5" /></svg>);
+export const IconCalendar = () => (<svg viewBox="0 0 24 24" {...P}><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>);
+export const IconMail = () => (<svg viewBox="0 0 24 24" {...P}><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></svg>);
