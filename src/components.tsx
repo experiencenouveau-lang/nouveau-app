@@ -5,7 +5,7 @@ import { importEpub } from './lib/epub';
 import { useCover } from './lib/hooks';
 import { go } from './lib/router';
 import { IconBook, IconUpload } from './lib/icons';
-import { SITE_URL, fetchContent, getCachedContent, requestLink, saveMember, sampleMember } from './lib/member';
+import { SITE_URL, fetchContent, getCachedContent, inIosBrowser, requestLink, verifyCode, saveMember, sampleMember } from './lib/member';
 import { STAGING, sendFeedback, testerName, trackEvent } from './lib/track';
 
 export function Cover({ book, title, author, url }: { book?: Book; title?: string; author?: string; url?: string }) {
@@ -209,6 +209,27 @@ export function ConfirmSheet({ title, text, action, onConfirm, onClose }: { titl
 export function LinkMembership({ compact = false }: { compact?: boolean }) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [code, setCode] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [codeMsg, setCodeMsg] = useState('');
+  async function submitCode(e: Event) {
+    e.preventDefault();
+    if (checking) return;
+    setChecking(true); setCodeMsg('');
+    try {
+      const r = await verifyCode(email, code);
+      if (r && typeof r === 'object') {
+        trackEvent('member_linked', 'code');
+        const { getSettings, saveSettings } = await import('./lib/db');
+        const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true });
+        location.hash = '#/';
+        return;
+      }
+      setCodeMsg(r === 'wrong' ? "That code doesn't match. Check the email and try again." : 'That code has expired. Request a new email below.');
+      if (r !== 'wrong') { setState('idle'); setCode(''); }
+    } catch { setCodeMsg("Couldn't reach Nouveau. Check your connection and try again."); }
+    setChecking(false);
+  }
   const [open, setOpen] = useState(true);
   useEffect(() => {
     if (STAGING) return;
@@ -237,10 +258,17 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
     </div>
   );
   if (state === 'sent') return (
-    <div class="notice">
+    <form class="notice" onSubmit={submitCode}>
       <p class="h3">Check your inbox</p>
-      <p class="text" style={{ marginTop: 4 }}>If {email} is signed up with Nouveau, your personal app link is on its way. Open it on this device.</p>
-    </div>
+      <p class="text" style={{ marginTop: 4 }}>If {email} is signed up with Nouveau, we've emailed you a 6-digit code. Enter it here.</p>
+      <div class="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <input id="link-code" class="input code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123456" aria-label="6-digit code"
+          value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
+        <button class="btn" type="submit" disabled={checking || code.replace(/\D/g, '').length !== 6}>{checking ? 'Checking…' : 'Link'}</button>
+      </div>
+      {codeMsg && <p class="text" role="status" style={{ marginTop: 10, color: '#B4441A' }}>{codeMsg}</p>}
+      <button type="button" class="small link" style={{ marginTop: 12 }} onClick={() => { setState('idle'); setCode(''); setCodeMsg(''); }}>Use a different email</button>
+    </form>
   );
   return (
     <form onSubmit={submit}>
@@ -252,6 +280,7 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
           <button class="btn" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email my link'}</button>
         </div>
       </div>
+      {!STAGING && inIosBrowser() && <p class="small" style={{ marginTop: 10 }}>Using Nouveau from your home screen? Open it from there and link inside it: the home-screen app keeps its own data.</p>}
       {STAGING && <p class="small" style={{ marginTop: 10 }}>Testing copy: no email is sent. Your membership is linked straight away with your tester name, the way the real link would bring in your sign-up name.</p>}
       {state === 'error' && <p class="text" style={{ marginTop: 10, color: '#B4441A' }}>Couldn't reach Nouveau right now. Check your connection and try again.</p>}
       <p class="small" style={{ marginTop: 12 }}>Not a member yet? <a class="link" href={`${SITE_URL}/#join`} target="_blank" rel="noopener">Join on the website</a></p>

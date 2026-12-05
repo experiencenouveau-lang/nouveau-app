@@ -48,6 +48,23 @@ export async function refreshMember() {
   try { await linkWithKey(m.key); } catch { /* offline or blocked: keep the stored profile */ }
 }
 
+/** Signs in with the 6-digit code from the link email (works inside the home-screen app, which can't receive links). */
+export async function verifyCode(email: string, code: string): Promise<Member | 'wrong' | 'expired' | null> {
+  const r = await api<{ ok: boolean; reason?: string; key?: string; firstName: string; city: string; pioneer: boolean; status: 'member' | 'waitlist'; since?: string }>(
+    { action: 'verify', email: email.trim().toLowerCase(), code: code.replace(/\D/g, '') });
+  if (!r.ok || !r.key) return r.reason === 'wrong' ? 'wrong' : r.reason === 'expired' ? 'expired' : null;
+  const m: Member = { key: r.key, firstName: r.firstName, city: r.city, pioneer: r.pioneer, status: r.status, since: r.since, linkedAt: Date.now() };
+  await saveMember(m);
+  return m;
+}
+
+/** iPhone/iPad Safari, not the home-screen app: the two keep separate data. */
+export const inIosBrowser = () => {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as any).standalone === true || matchMedia('(display-mode: standalone)').matches;
+  return ios && !standalone;
+};
+
 /** Asks the sign-up script to email the member their personal app link. */
 export const requestLink = (email: string) => api<{ ok: boolean }>({ action: 'sendlink', email: email.trim().toLowerCase() });
 

@@ -54,7 +54,7 @@ export function Settings() {
         ) : (
           <div class="card">
             <p class="h3">Link your membership</p>
-            <p class="text" style={{ marginTop: 4 }}>Signed up on the website? We'll email you a personal link that brings in your name, city and membership.</p>
+            <p class="text" style={{ marginTop: 4 }}>Signed up on the website? We'll email you a 6-digit code that brings in your name, city and membership.</p>
             <LinkMembership />
           </div>
         )}

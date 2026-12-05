@@ -4,6 +4,8 @@ import { useBooks, useDisplayName, useLog, useMember } from '../lib/hooks';
 import { formatDate, nextSession, planStatus, sessionTimeLabel, useCatalogue } from '../lib/catalogue';
 import { chapterFor } from '../lib/clubapi';
 import { useClub } from '../lib/leagueclub';
+import { inIosBrowser } from '../lib/member';
+import { STAGING } from '../lib/track';
 import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function greeting() {
@@ -35,6 +37,8 @@ export function Home() {
   const club = useClub();
   const { catalogue, current: month } = useCatalogue();
   const [updating, setUpdating] = useState<Book | null>(null);
+  const [installTip, setInstallTip] = useState(() => { try { return !STAGING && inIosBrowser() && !localStorage.getItem('nv_install_tip'); } catch { return false; } });
+  const hideTip = () => { setInstallTip(false); try { localStorage.setItem('nv_install_tip', '1'); } catch { /* storage blocked */ } };
 
   const reading = (books ?? []).filter((b) => !b.finishedAt).sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt));
   const current = reading[0];
@@ -55,6 +59,14 @@ export function Home() {
         {member && <><span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span><span class="tag">{chapterFor(member.city)?.city ?? 'Online'}</span></>}
         {club && <a class="tag" href="#/club">{club.name}</a>}
       </div>}
+
+      {installTip && (
+        <div class="card install-tip">
+          <p class="h3">Keep Nouveau on your Home Screen</p>
+          <p class="text" style={{ marginTop: 4 }}>Tap Share, then "Add to Home Screen". Then open Nouveau from your Home Screen and link your membership there with your email: the Home Screen app keeps its own data, separate from Safari.</p>
+          <button class="small link" style={{ marginTop: 10 }} onClick={hideTip}>Got it</button>
+        </div>
+      )}
 
       <div class="dash">
         <div class="col-main">

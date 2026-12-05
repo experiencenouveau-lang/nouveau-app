@@ -32,7 +32,7 @@ export function Welcome() {
       {mode === 'link' && (
         <div style={{ marginTop: 32 }}>
           <p class="h3">Link your membership</p>
-          <p class="text" style={{ marginTop: 4 }}>We'll email you a personal link. Opening it brings in your name, city and membership.</p>
+          <p class="text" style={{ marginTop: 4 }}>We'll email you a 6-digit code. Enter it here to bring in your name, city and membership.</p>
           <LinkMembership />
           <button class="small" style={{ marginTop: 20 }} onClick={() => finish()}>Skip for now</button>
         </div>
