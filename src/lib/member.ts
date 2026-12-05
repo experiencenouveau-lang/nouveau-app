@@ -60,6 +60,7 @@ export interface RemoteContent {
   league?: LeagueClub[];
   nextBook?: { title: string; author: string; chosenBy: string } | null;
   leaderboardCloses?: string;
+  linkOpen?: boolean;          // false until the App link is set in the sheet (announcement)
 }
 export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string; joined?: number }
 export async function fetchContent(): Promise<RemoteContent | null> {

@@ -32,7 +32,7 @@ async function markOnboarded() { const s = await getSettings(); if (!s.onboarded
 /** Handles "#member=<key>" from the welcome emails, and "#sample-member" for the preview. */
 async function handleIncomingLink(setToast: (t: string) => void) {
   const h = location.hash.replace(/^#/, '');
-  if (h === 'sample-member') {
+  if (h === 'sample-member' && import.meta.env.MODE !== 'production') {
     await saveMember(sampleMember());
     await markOnboarded();
     setToast('Preview: linked to a sample member');

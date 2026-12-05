@@ -5,7 +5,7 @@ import { importEpub } from './lib/epub';
 import { useCover } from './lib/hooks';
 import { go } from './lib/router';
 import { IconBook, IconUpload } from './lib/icons';
-import { SITE_URL, requestLink, saveMember, sampleMember } from './lib/member';
+import { SITE_URL, fetchContent, getCachedContent, requestLink, saveMember, sampleMember } from './lib/member';
 import { STAGING, sendFeedback, testerName, trackEvent } from './lib/track';
 
 export function Cover({ book, title, author, url }: { book?: Book; title?: string; author?: string; url?: string }) {
@@ -209,6 +209,13 @@ export function ConfirmSheet({ title, text, action, onConfirm, onClose }: { titl
 export function LinkMembership({ compact = false }: { compact?: boolean }) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (STAGING) return;
+    const check = (c: { linkOpen?: boolean } | null | undefined) => { if (c) setOpen(c.linkOpen !== false); };
+    getCachedContent().then(check);
+    fetchContent().then(check).catch(() => {});
+  }, []);
   async function submit(e: Event) {
     e.preventDefault();
     setState('sending');
@@ -223,6 +230,12 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
     }
     try { await requestLink(email); setState('sent'); } catch { setState('error'); }
   }
+  if (!open) return (
+    <div class="notice" style={{ marginTop: compact ? 0 : 16 }}>
+      <p class="h3">Opening soon</p>
+      <p class="text" style={{ marginTop: 4 }}>Linking your membership opens shortly. Until then, read as a guest: your books and progress stay on this phone and carry over when you link.</p>
+    </div>
+  );
   if (state === 'sent') return (
     <div class="notice">
       <p class="h3">Check your inbox</p>
