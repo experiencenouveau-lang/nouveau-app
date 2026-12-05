@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { useCatalogue } from '../lib/catalogue';
-import { SITE_URL } from '../lib/member';
+import { GUIDE_URL, SITE_URL } from '../lib/member';
 
 // league.html went live on 5 Dec 2026.
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
-import { useClub } from '../lib/leagueclub';
+import { useClub, CODE_RE } from '../lib/leagueclub';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
 const TABS = [
@@ -79,6 +79,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           </div>
         ))}
 
+        {active === 'league' && !myClub && <ClubCodeForm />}
+
         {active === 'mine' && books && (books.length ? (
           <>
             <div class="chips" style={{ marginBottom: 24 }}>
@@ -106,5 +108,22 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
       <FooterIcon />
       {adding && <AddBookSheet onClose={() => setAdding(false)} />}
     </div>
+  );
+}
+
+/** For members using the Home Screen app: the club's link opens in the browser, so they type the club code here instead. */
+function ClubCodeForm() {
+  const [code, setCode] = useState('');
+  const clean = code.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  return (
+    <form class="card" style={{ marginTop: 28 }} onSubmit={(e) => { e.preventDefault(); if (CODE_RE.test(clean)) location.hash = `#club=${clean}`; }}>
+      <p class="h3">Is your club in the League?</p>
+      <p class="text" style={{ marginTop: 4 }}>Enter the 8-character club code from your club rep to read with your club. <a class="link" href={`${GUIDE_URL}#league`} target="_blank" rel="noopener">How it works</a></p>
+      <div class="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <input class="input code-input" style={{ letterSpacing: 3, textTransform: 'uppercase' }} maxLength={10} placeholder="ABCD2345" aria-label="Club code"
+          autoCapitalize="characters" autoComplete="off" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} />
+        <button class="btn" type="submit" disabled={!CODE_RE.test(clean)}>Join club</button>
+      </div>
+    </form>
   );
 }

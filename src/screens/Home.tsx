@@ -4,7 +4,7 @@ import { useBooks, useDisplayName, useLog, useMember } from '../lib/hooks';
 import { formatDate, nextSession, planStatus, sessionTimeLabel, useCatalogue } from '../lib/catalogue';
 import { chapterFor } from '../lib/clubapi';
 import { useClub } from '../lib/leagueclub';
-import { inIosBrowser } from '../lib/member';
+import { GUIDE_URL, inIosBrowser } from '../lib/member';
 import { STAGING } from '../lib/track';
 import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
@@ -64,7 +64,10 @@ export function Home() {
         <div class="card install-tip">
           <p class="h3">Keep Nouveau on your Home Screen</p>
           <p class="text" style={{ marginTop: 4 }}>Tap Share, then "Add to Home Screen". Then open Nouveau from your Home Screen and link your membership there with your email: the Home Screen app keeps its own data, separate from Safari.</p>
-          <button class="small link" style={{ marginTop: 10 }} onClick={hideTip}>Got it</button>
+          <div class="row" style={{ gap: 18, marginTop: 10 }}>
+            <a class="small link" href={`${GUIDE_URL}#install`} target="_blank" rel="noopener">Show me how</a>
+            <button class="small link" onClick={hideTip}>Got it</button>
+          </div>
         </div>
       )}
 

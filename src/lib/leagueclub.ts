@@ -84,7 +84,7 @@ export function useClub() {
 /** Share the club's link with other members (share sheet on phones, copy elsewhere). */
 export async function shareClub(c: MyClub): Promise<'shared' | 'copied' | 'failed'> {
   const url = clubLink(c.code);
-  const text = `${c.name} is in the Nouveau League. Open this link to read with us in the Nouveau app:`;
+  const text = `${c.name} is in the Nouveau League. Read with us in the Nouveau app. Club code: ${c.code} (Library > League). Or open:`;
   try {
     if (navigator.share) { await navigator.share({ title: `${c.name} on Nouveau`, text, url }); return 'shared'; }
   } catch (e) { if ((e as Error).name === 'AbortError') return 'failed'; }

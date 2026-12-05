@@ -388,3 +388,4 @@ a.tag { text-decoration: none; }
 button.link { background: none; border: 0; padding: 0; color: var(--navy); text-decoration: underline; cursor: pointer; }
 .code-input { flex: 0 1 160px; letter-spacing: 6px; font-size: 20px; text-align: center; }
 .install-tip { margin-top: 20px; background: #F4F5FA; border-color: transparent; }
+.help-card { display: block; text-decoration: none; color: inherit; }

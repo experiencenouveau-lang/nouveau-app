@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Settings as S, getSettings, saveSettings } from '../lib/db';
 import { useBooks, useMember } from '../lib/hooks';
-import { unlinkMember } from '../lib/member';
+import { GUIDE_URL, unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
 import { STAGING, trackEvent } from '../lib/track';
 import { PassportPage } from '../components-passport';
@@ -90,6 +90,14 @@ export function Settings() {
       <section class="section">
         <p class="eyebrow">Reading reminders</p>
         <RemindersCard />
+      </section>
+
+      <section class="section">
+        <p class="eyebrow">Help</p>
+        <a class="card help-card" href={GUIDE_URL} target="_blank" rel="noopener">
+          <span class="h3">How to use Nouveau</span>
+          <span class="text" style={{ display: 'block', marginTop: 4 }}>Step-by-step guides: your Home Screen, signing in, reading, quizzes, reminders and more.</span>
+        </a>
       </section>
 
       <section class="section">
