@@ -5,7 +5,7 @@ import type { QuizSet } from '../lib/quiz';
 // Once the Quizzes tab in the sign-up sheet has Approved rows for this book, those replace these.
 export const bundledQuizzes: QuizSet[] = [
   {
-    id: 'baba-segi:opening', bookId: 'baba-segi', title: 'Opening chapters', unlockAt: 0.2, status: 'draft',
+    id: 'baba-segi:opening', bookId: 'baba-segi', title: 'Opening chapters', unlockAt: 0.2, status: 'approved',
     questions: [
       { q: 'In which city does the Alao household live?', options: ['Lagos', 'Ibadan', 'Abeokuta', 'Ilorin'], answer: 1, explanation: 'The story is set in Ibadan.' },
       { q: 'What is Baba Segi’s given name?', options: ['Ishola Alao', 'Akin Alao', 'Taju Alao', 'Femi Alao'], answer: 0, explanation: 'He is Ishola Alao; “Baba Segi” means father of Segi.' },
@@ -20,7 +20,7 @@ export const bundledQuizzes: QuizSet[] = [
     ],
   },
   {
-    id: 'baba-segi:middle', bookId: 'baba-segi', title: 'Middle chapters', unlockAt: 0.55, status: 'draft',
+    id: 'baba-segi:middle', bookId: 'baba-segi', title: 'Middle chapters', unlockAt: 0.55, status: 'approved',
     questions: [
       { q: 'Who is Segi?', options: ['Iya Femi’s niece', 'Iya Segi’s daughter and Baba Segi’s first child', 'Bolanle’s younger sister', 'Teacher’s daughter'], answer: 1, explanation: 'Baba Segi takes his name from his first child, Segi.' },
       { q: 'Whose advice does Baba Segi seek about his troubles at home?', options: ['Teacher', 'His driver', 'His mother', 'The village chief'], answer: 0, explanation: 'Teacher is his friend and adviser.' },
@@ -35,7 +35,7 @@ export const bundledQuizzes: QuizSet[] = [
     ],
   },
   {
-    id: 'baba-segi:final', bookId: 'baba-segi', title: 'Final chapters', unlockAt: 0.9, status: 'draft',
+    id: 'baba-segi:final', bookId: 'baba-segi', title: 'Final chapters', unlockAt: 0.9, status: 'approved',
     questions: [
       { q: 'What happens to Segi?', options: ['She marries and leaves', 'She eats food poisoned for Bolanle and dies', 'She moves abroad', 'She runs away with Bolanle'], answer: 1, explanation: 'The plot against Bolanle claims Segi instead.' },
       { q: 'What do the medical tests reveal?', options: ['Bolanle cannot have children', 'Baba Segi cannot father children', 'Iya Tope is ill', 'Nothing unusual'], answer: 1, explanation: 'The result upends everything the household has pretended.' },
