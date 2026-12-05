@@ -61,7 +61,7 @@ export interface RemoteContent {
   nextBook?: { title: string; author: string; chosenBy: string } | null;
   leaderboardCloses?: string;
 }
-export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string }
+export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string; joined?: number }
 export async function fetchContent(): Promise<RemoteContent | null> {
   const r = await api<RemoteContent & { ok: boolean }>({ action: 'content' });
   return r.ok ? r : null;

@@ -6,12 +6,15 @@ import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
 import { STAGING, trackEvent } from '../lib/track';
 import { PassportPage } from '../components-passport';
 import { RemindersCard } from '../components-reminders';
+import { leaveClub, useClub } from '../lib/leagueclub';
+import { MyClubCard } from '../components-myclub';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [toast, setToast] = useState('');
-  const [confirming, setConfirming] = useState<'clear' | 'unlink' | null>(null);
+  const [confirming, setConfirming] = useState<'clear' | 'unlink' | 'leave' | null>(null);
+  const club = useClub();
   const books = useBooks();
   const member = useMember();
   useEffect(() => { getSettings().then((x) => { setS(x); setNameDraft(x.name ?? ''); }); }, []);
@@ -28,6 +31,7 @@ export function Settings() {
 
   async function clearAll() {
     setConfirming(null);
+    if (club) leaveClub();
     indexedDB.deleteDatabase('nouveau');
     indexedDB.deleteDatabase('nouveau-member');
     setToast('All data cleared');
@@ -55,6 +59,13 @@ export function Settings() {
           </div>
         )}
       </section>
+
+      {club && (
+        <section class="section">
+          <p class="eyebrow">League club</p>
+          <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
+        </section>
+      )}
 
       <section class="section">
         <p class="eyebrow">Name in the app</p>
@@ -92,6 +103,7 @@ export function Settings() {
 
       <FooterIcon />
       {confirming === 'clear' && <ConfirmSheet title="Clear all data?" text="All books, reading positions, reading time and your linked membership on this device will be deleted. This cannot be undone." action="Clear data" onConfirm={clearAll} onClose={() => setConfirming(null)} />}
+      {confirming === 'leave' && club && <ConfirmSheet title={`Leave ${club.name}?`} text="Your books and reading stay on this device. You can rejoin any time with your club's link." action="Leave club" onConfirm={async () => { setConfirming(null); await leaveClub(); setToast(`You've left ${club.name}`); }} onClose={() => setConfirming(null)} />}
       {confirming === 'unlink' && <ConfirmSheet title="Unlink this device?" text="Your books stay on this device. You can link again any time with your email." action="Unlink" onConfirm={async () => { setConfirming(null); await unlinkMember(); setToast('Membership unlinked'); }} onClose={() => setConfirming(null)} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
     </div>

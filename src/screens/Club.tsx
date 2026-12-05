@@ -12,10 +12,13 @@ import { formatDate, sessionTimeLabel, todayIso } from '../lib/catalogue';
 import { IconCalendar } from '../lib/icons';
 import { useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
+import { useClub } from '../lib/leagueclub';
+import { MyClubCard } from '../components-myclub';
 
 export function Club() {
   const { current, clubhouse, events, nextBook, closes } = useCatalogue();
   const member = useMember();
+  const club = useClub();
   const chapter = chapterFor(member?.city);
   const [showOther, setShowOther] = useState(false);
   const books = useBooks();
@@ -29,6 +32,8 @@ export function Club() {
     <div class="page">
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <h1 class="h1">Club</h1>
+      {club && <section class="section" style={{ marginTop: 0 }}><MyClubCard club={club} /></section>}
+      {club && current && <p class="eyebrow" style={{ marginTop: 8 }}>Reading with Nouveau</p>}
 
       {current && (
         <>

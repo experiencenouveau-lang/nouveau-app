@@ -6,6 +6,7 @@ import { SITE_URL } from '../lib/member';
 // league.html went live on 5 Dec 2026.
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
+import { useClub } from '../lib/leagueclub';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
 
 export function Library({ tab = 'nouveau' }: { tab?: string }) {
   const books = useBooks();
+  const myClub = useClub();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<'reading' | 'finished' | 'all'>('reading');
   const { catalogue, league } = useCatalogue();
@@ -60,9 +62,9 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
             <p class="eyebrow">League table</p>
             <ol class="league-list">
               {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
-                <li>
+                <li class={myClub && myClub.name.toLowerCase() === c.club.toLowerCase() ? 'lg-mine' : undefined}>
                   <span class="lg-pos">{i + 1}</span>
-                  <span class="lg-club"><span class="h3">{c.club}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}{c.members ? ` · ${c.members} members` : ''}</span>{c.title && <span class="tag" style={{ marginTop: 6, alignSelf: 'flex-start' }}>{c.title}</span>}</span>
+                  <span class="lg-club"><span class="h3">{c.club}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}{c.members ? ` · ${c.members} members` : ''}{c.joined ? ` · ${c.joined} on the app` : ''}</span>{(c.title || (myClub && myClub.name.toLowerCase() === c.club.toLowerCase())) && <span class="row" style={{ gap: 6, marginTop: 6 }}>{myClub && myClub.name.toLowerCase() === c.club.toLowerCase() && <span class="tag tag-accent">Your club</span>}{c.title && <span class="tag">{c.title}</span>}</span>}</span>
                   <span class="lg-pts">{c.points}<span class="small"> pts</span></span>
                 </li>
               ))}

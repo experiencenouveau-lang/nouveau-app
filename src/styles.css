@@ -367,3 +367,9 @@ img { display: block; max-width: 100%; }
 .nudge { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 12px); z-index: 45; width: min(520px, calc(100vw - 24px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--white); border: 1px solid var(--line); border-left: 3px solid var(--orange); box-shadow: 0 12px 32px rgba(40,50,111,.18); font-size: 14px; }
 .nudge b { font-weight: 500; }
 .nudge .icon-btn { font-size: 22px; color: var(--muted); }
+
+/* League club */
+.tag-accent { background: #FBEBDD; color: #A4521A; }
+a.tag { text-decoration: none; }
+.league-list li.lg-mine { background: #FBF3EC; margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 12px; border-bottom-color: transparent; }
+.my-club { border: 1px solid var(--line); }

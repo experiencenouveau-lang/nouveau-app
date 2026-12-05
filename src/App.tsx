@@ -17,6 +17,8 @@ import { Club } from './screens/Club';
 import { Settings } from './screens/Settings';
 import { Welcome } from './screens/Welcome';
 import { QuizPlay } from './screens/QuizPlay';
+import { ClubJoin } from './screens/ClubJoin';
+import { CODE_RE, refreshClub } from './lib/leagueclub';
 
 const NAV = [
   { href: '/', label: 'Home', icon: IconHome, match: (p: string) => p === '/' },
@@ -50,18 +52,31 @@ async function handleIncomingLink(setToast: (t: string) => void) {
   }
 }
 
+/** "#club=<code>" from a League club's members' link: returns the code and clears it from the address. */
+function takeClubCode(): string | null {
+  const m = location.hash.match(/^#club=([A-Za-z2-9]{8})$/);
+  if (!m || !CODE_RE.test(m[1])) return null;
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+  return m[1].toUpperCase();
+}
+
 export function App() {
   const path = useRoute();
   const settings = useSettings();
   const member = useMember();
   const [toast, setToast] = useState('');
   const [linking, setLinking] = useState(/^#(member=|sample-member)/.test(location.hash));
+  const [clubCode, setClubCode] = useState<string | null>(() => takeClubCode());
 
   useEffect(() => {
     handleIncomingLink(setToast).finally(() => setLinking(false));
     initCatalogue();
     refreshMember();
-    const on = () => { if (/^#(member=|sample-member)/.test(location.hash)) handleIncomingLink(setToast); };
+    refreshClub();
+    const on = () => {
+      if (/^#(member=|sample-member)/.test(location.hash)) handleIncomingLink(setToast);
+      const c = takeClubCode(); if (c) setClubCode(c);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -93,6 +108,9 @@ export function App() {
 
   if (!settings || member === undefined) return null;
   const parts = path.split('/').filter(Boolean);
+
+  // A League club's members' link.
+  if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go('/'); }} />;
 
   // First run: link the membership or continue as a guest.
   if (!settings.onboarded && !member && !linking) return <><Welcome /><FeedbackWidget raised={false} /></>;
