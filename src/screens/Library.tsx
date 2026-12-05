@@ -4,7 +4,7 @@ import { useCatalogue } from '../lib/catalogue';
 import { SITE_URL } from '../lib/member';
 
 // league.html went live on 5 Dec 2026.
-const LEAGUE_SIGNUP_LIVE = false; // switch on once league.html is live on the website
+const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
