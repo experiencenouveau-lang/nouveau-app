@@ -31,6 +31,7 @@ export function Reader({ id }: { id: string }) {
   const [locReady, setLocReady] = useState(false);
   const [pageInfo, setPageInfo] = useState('');
   const [hint, setHint] = useState(false);
+  const [finished, setFinished] = useState(false);
 
   // Open the book.
   useEffect(() => {
@@ -41,7 +42,7 @@ export function Reader({ id }: { id: string }) {
       if (!b || b.kind !== 'epub') { setStatus('missing'); return; }
       const data = await getFile(id);
       if (!data) { setStatus('missing'); return; }
-      setBook(b); setSettings(s); setProgress(b.progress);
+      setBook(b); setSettings(s); setProgress(b.progress); flipOn.current = s.pageFlip !== false;
 
       try {
         const epub = ePub(data);
@@ -78,7 +79,7 @@ export function Reader({ id }: { id: string }) {
           setChapter(label);
           setProgress(p);
           const patch: Partial<Book> = { cfi, chapter: label, lastReadAt: Date.now(), progress: p };
-          if (loc.atEnd) { patch.progress = 1; patch.finishedAt = Date.now(); }
+          if (loc.atEnd) { patch.progress = 1; patch.finishedAt = Date.now(); setFinished(true); }
           patchBook(id, patch);
         });
 
@@ -136,8 +137,30 @@ export function Reader({ id }: { id: string }) {
     };
   }, [id]);
 
-  const next = () => { lastActive.current = Date.now(); renditionRef.current?.next(); };
-  const prev = () => { lastActive.current = Date.now(); renditionRef.current?.prev(); };
+  // Page turns go through one function so taps, swipes, buttons and keys all get the same page-flip effect.
+  const turning = useRef(false);
+  const flipOn = useRef(true);
+  async function turn(dir: 'next' | 'prev') {
+    lastActive.current = Date.now();
+    const r = renditionRef.current, el = viewRef.current;
+    if (!r || turning.current) return;
+    const animate = flipOn.current && el && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate) { dir === 'next' ? await r.next() : await r.prev(); return; }
+    turning.current = true;
+    try {
+      el!.classList.add(`flip-out-${dir}`);
+      await new Promise((res) => setTimeout(res, 170));
+      dir === 'next' ? await r.next() : await r.prev();
+      el!.classList.remove(`flip-out-${dir}`);
+      el!.classList.add(`flip-in-${dir}`);
+      await new Promise((res) => setTimeout(res, 260));
+    } finally {
+      el!.classList.remove(`flip-in-${dir}`, `flip-out-${dir}`);
+      turning.current = false;
+    }
+  }
+  const next = () => { turn('next'); };
+  const prev = () => { turn('prev'); };
   function onKey(e: KeyboardEvent) {
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next();
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
@@ -183,6 +206,10 @@ export function Reader({ id }: { id: string }) {
       <div class="reader-stage">
         <button class="page-btn prev" aria-label="Previous page (side)" onClick={prev} style={uiStyle}>‹</button>
         <div ref={viewRef} class="reader-view" />
+        {status === 'ready' && <>
+          <TapZone side="left" onTap={prev} onSwipe={(d) => (d < 0 ? next() : prev())} />
+          <TapZone side="right" onTap={next} onSwipe={(d) => (d < 0 ? next() : prev())} />
+        </>}
         <button class="page-btn next" aria-label="Next page (side)" onClick={next} style={uiStyle}>›</button>
         {hint && status === 'ready' && (
           <div class="hint" role="dialog" aria-label="How to turn pages">
@@ -190,6 +217,19 @@ export function Reader({ id }: { id: string }) {
             <div><b>Menu</b><span>Tap the middle to show or hide the bars. Swipe also turns pages.</span>
               <button class="btn btn-sm" onClick={() => { setHint(false); if (settings) { const n = { ...settings, readerHintSeen: true }; setSettings(n); saveSettings(n); } }}>Got it</button></div>
             <div><b>Next ›</b><span>Tap here</span></div>
+          </div>
+        )}
+        {finished && (
+          <div class="reader-done" role="dialog" aria-label="Book finished">
+            <div class="card">
+              <p class="eyebrow">Finished</p>
+              <h2 class="h2">You finished {book?.title}</h2>
+              <p class="text" style={{ marginTop: 6 }}>It's on your passport now.{book?.catalogueId ? ' The final quiz is open in the Club tab.' : ''}</p>
+              <div class="actions" style={{ justifyContent: 'flex-start' }}>
+                {book?.catalogueId ? <a class="btn btn-sm" href="#/club">Go to the Club quizzes</a> : <a class="btn btn-sm" href="#/library/mine">Back to my books</a>}
+                <button class="btn btn-ghost btn-sm" onClick={() => setFinished(false)}>Keep reading</button>
+              </div>
+            </div>
           </div>
         )}
         {status !== 'ready' && (
@@ -240,6 +280,11 @@ export function Reader({ id }: { id: string }) {
               <button class="btn btn-ghost btn-sm" aria-label="Larger text" onClick={() => updateSettings({ fontSize: Math.min(200, settings.fontSize + 10) })}>A+</button>
             </div>
           </div>
+          <div class="row" style={{ justifyContent: 'space-between', marginTop: 20 }}>
+            <span class="text">Page-turn effect</span>
+            <button class="switch" role="switch" aria-checked={settings.pageFlip !== false} aria-label="Page-turn effect"
+              onClick={() => { const on = settings.pageFlip === false; flipOn.current = on; updateSettings({ pageFlip: on }); }}><span /></button>
+          </div>
           <p class="text" style={{ marginTop: 24 }}>Page</p>
           <div class="theme-picks">
             {(['light', 'sepia', 'dark'] as const).map((t) => (
@@ -255,4 +300,19 @@ export function Reader({ id }: { id: string }) {
 
 function flatten(items: NavItem[], depth = 0): { item: NavItem; depth: number }[] {
   return items.flatMap((item) => [{ item, depth }, ...flatten(item.subitems ?? [], depth + 1)]);
+}
+
+/** Transparent tap areas over the left and right page edges. They sit outside the book's frame,
+ *  so taps register on every browser, including iPhone Safari. */
+function TapZone({ side, onTap, onSwipe }: { side: 'left' | 'right'; onTap: () => void; onSwipe: (dx: number) => void }) {
+  let x0 = 0, y0 = 0, t0 = 0;
+  return (
+    <div class={`tap-zone ${side}`} aria-hidden="true"
+      onPointerDown={(e) => { x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); }}
+      onPointerUp={(e) => {
+        const dx = e.clientX - x0, dy = e.clientY - y0;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && Date.now() - t0 < 700) onSwipe(dx);
+        else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) onTap();
+      }} />
+  );
 }

@@ -5,7 +5,7 @@ import { useCatalogue } from '../lib/catalogue';
 import { ReadingPlan, SessionRow } from '../components-club';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
-import { AddBookSheet, ConfirmSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
+import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function Back({ to = '/library' }: { to?: string }) {
   return (
@@ -21,6 +21,7 @@ export function BookDetail({ id }: { id: string }) {
   const books = useBooks();
   const [updating, setUpdating] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { catalogue } = useCatalogue();
   if (!books) return null;
   const book = books.find((b) => b.id === id);
@@ -57,10 +58,12 @@ export function BookDetail({ id }: { id: string }) {
         </div>
       </div>
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
+        {book.kind === 'elsewhere' && <button class="small" style={{ marginRight: 20 }} onClick={() => setEditing(true)}>Edit details</button>}
         <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from this device</button>
       </div>
       <FooterIcon />
       {updating && <UpdatePageSheet book={book} onClose={() => setUpdating(false)} />}
+      {editing && <EditBookSheet book={book} onClose={() => setEditing(false)} />}
       {confirming && <ConfirmSheet title="Remove this book?" text="The book and your reading position will be deleted from this device." action="Remove" onConfirm={remove} onClose={() => setConfirming(false)} />}
     </div>
   );

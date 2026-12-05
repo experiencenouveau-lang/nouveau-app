@@ -5,6 +5,7 @@ import { unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
 import { STAGING, trackEvent } from '../lib/track';
 import { PassportPage } from '../components-passport';
+import { RemindersCard } from '../components-reminders';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -77,10 +78,7 @@ export function Settings() {
 
       <section class="section">
         <p class="eyebrow">Reading reminders</p>
-        <div class="card">
-          <p class="h3">Set your reading times</p>
-          <p class="text" style={{ marginTop: 6 }}>Pick the days and times you want a nudge to read. Arrives in the reminders phase, with notifications on iPhone once the app is added to your home screen.</p>
-        </div>
+        <RemindersCard />
       </section>
 
       <section class="section">

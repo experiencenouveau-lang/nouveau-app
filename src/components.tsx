@@ -280,3 +280,34 @@ export function FeedbackWidget({ raised = true }: { raised?: boolean }) {
     </>
   );
 }
+
+/* Edit a book tracked by page: fix the title, author or page count. */
+export function EditBookSheet({ book, onClose }: { book: Book; onClose: () => void }) {
+  const [title, setTitle] = useState(book.title);
+  const [author, setAuthor] = useState(book.author);
+  const [total, setTotal] = useState(String(book.totalPages ?? ''));
+  const [current, setCurrent] = useState(String(book.currentPage ?? 0));
+  async function save(e: Event) {
+    e.preventDefault();
+    const t = Math.max(1, Number(total) || 1), c = Math.max(0, Math.min(t, Number(current) || 0));
+    await patchBook(book.id, { title: title.trim() || book.title, author: author.trim() || book.author, totalPages: t, currentPage: c, progress: c / t, finishedAt: c >= t ? (book.finishedAt ?? Date.now()) : undefined });
+    onClose();
+  }
+  return (
+    <Sheet onClose={onClose} label="Edit book">
+      <form onSubmit={save}>
+        <p class="eyebrow">Edit book</p>
+        <div class="field"><label for="et">Title</label><input id="et" class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} required /></div>
+        <div class="field"><label for="ea">Author</label><input id="ea" class="input" value={author} onInput={(e) => setAuthor((e.target as HTMLInputElement).value)} /></div>
+        <div class="row" style={{ gap: 12 }}>
+          <div class="field" style={{ flex: 1 }}><label for="ec">Current page</label><input id="ec" class="input" type="number" inputMode="numeric" min="0" value={current} onInput={(e) => setCurrent((e.target as HTMLInputElement).value)} /></div>
+          <div class="field" style={{ flex: 1 }}><label for="ep">Total pages</label><input id="ep" class="input" type="number" inputMode="numeric" min="1" value={total} onInput={(e) => setTotal((e.target as HTMLInputElement).value)} required /></div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
+          <button class="btn btn-sm" type="submit">Save</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

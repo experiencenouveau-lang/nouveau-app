@@ -1,12 +1,17 @@
 // EPUB import: reads metadata and cover, stores the file on the device.
 import ePub from 'epubjs';
-import { Book, Shelf, newId, putCover, putFile, upsertBook } from './db';
+import { Book, Shelf, getBooks, newId, putCover, putFile, upsertBook } from './db';
 
 export async function importEpub(file: File, opts: { shelf?: Shelf; catalogueId?: string; existingId?: string } = {}): Promise<Book> {
   const data = await file.arrayBuffer();
   const epub = ePub(data.slice(0));
   await epub.ready;
   const meta = await epub.loaded.metadata;
+
+  // Same book already on this device: open it instead of adding a duplicate.
+  const title0 = (meta.title || file.name.replace(/\.epub$/i, '')).trim().toLowerCase();
+  const dup = (await getBooks()).find((b) => b.kind === 'epub' && b.title.trim().toLowerCase() === title0 && (b.author || '').trim().toLowerCase() === (meta.creator || 'Unknown author').trim().toLowerCase());
+  if (dup) { epub.destroy(); return dup; }
 
   const id = opts.existingId ?? newId();
   let hasCover = false;

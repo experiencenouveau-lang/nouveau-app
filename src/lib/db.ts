@@ -31,6 +31,8 @@ export interface Settings {
   name?: string;             // name set in the app; overrides the sign-up name
   onboarded?: boolean;
   readerHintSeen?: boolean;
+  pageFlip?: boolean;          // page-turn effect, on unless turned off
+  reminders?: { days: number[]; time: string; minutes: number; inApp: boolean };
 }
 
 export const defaultSettings: Settings = { fontSize: 100, theme: 'light' };
