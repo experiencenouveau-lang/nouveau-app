@@ -5,6 +5,7 @@ import { useCatalogue } from '../lib/catalogue';
 import { ReadingPlan, SessionRow } from '../components-club';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
+import { ReviewsCard } from '../components-reviews';
 import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function Back({ to = '/library' }: { to?: string }) {
@@ -57,6 +58,8 @@ export function BookDetail({ id }: { id: string }) {
           <p class="small" style={{ marginTop: 16 }}>{book.kind === 'epub' ? 'Stored on this device.' : 'Reading elsewhere. Progress logged by page.'}</p>
         </div>
       </div>
+      <section class="section"><ReviewsCard title={book.title} author={book.author} /></section>
+
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
         {book.kind === 'elsewhere' && <button class="small" style={{ marginRight: 20 }} onClick={() => setEditing(true)}>Edit details</button>}
         <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from this device</button>
@@ -106,6 +109,8 @@ export function ClubBookDetail({ id }: { id: string }) {
         <p class="eyebrow">Sessions</p>
         <div>{c.sessions.map((s) => <SessionRow s={s} book={c} clubhouse={clubhouse} />)}</div>
       </section>
+
+      <section class="section"><ReviewsCard title={c.title} author={c.author} /></section>
 
       <FooterIcon />
       {adding && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={c.id} presetTitle={c.title} presetAuthor={c.author} coverUrl={c.coverUrl} preferElsewhere />}

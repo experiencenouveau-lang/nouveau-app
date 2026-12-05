@@ -373,3 +373,16 @@ img { display: block; max-width: 100%; }
 a.tag { text-decoration: none; }
 .league-list li.lg-mine { background: #FBF3EC; margin: 0 -12px; padding-left: 12px; padding-right: 12px; border-radius: 12px; border-bottom-color: transparent; }
 .my-club { border: 1px solid var(--line); }
+
+/* Ratings and reviews */
+.stars { letter-spacing: 1px; color: var(--line); line-height: 1; }
+.stars .on { color: var(--orange); }
+.review-form, .review-own { margin-top: 14px; }
+.review-form textarea { width: 100%; resize: vertical; margin-top: 10px; font: inherit; }
+.star-input { display: flex; gap: 4px; margin-top: 8px; }
+.star-input button { font-size: 30px; line-height: 1; padding: 4px; color: var(--line); background: none; border: 0; cursor: pointer; }
+.star-input button.on { color: var(--orange); }
+.star-input button:focus-visible { outline: 2px solid var(--orange); border-radius: 6px; }
+.review-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.review-list li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+button.link { background: none; border: 0; padding: 0; color: var(--navy); text-decoration: underline; cursor: pointer; }

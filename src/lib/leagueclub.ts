@@ -17,7 +17,7 @@ export const getClub = () => get<MyClub>('club', store);
 async function saveClub(c: MyClub) { await set('club', c, store); window.dispatchEvent(new Event('nv:club')); }
 
 /** A random id for this device, so a club counts each member once. Never tied to a name or email. */
-async function deviceId() {
+export async function deviceId() {
   let id = await get<string>('device', store);
   if (!id) {
     const b = crypto.getRandomValues(new Uint8Array(16));
