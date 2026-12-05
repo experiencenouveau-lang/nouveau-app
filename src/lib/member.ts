@@ -4,7 +4,7 @@ import { get, set, del, createStore } from 'idb-keyval';
 const store = createStore('nouveau-member', 'kv');
 
 export const API_URL = 'https://script.google.com/macros/s/AKfycbzKDMGCG0GwRc_ql7lI3rtB5hRdDd1UUR1Y4uxx65oL_WmMrgIN527SpT4FGCQPa2XA/exec';
-export const SITE_URL = 'https://nouveaubookclub.netlify.app';
+export const SITE_URL = 'https://experiencenouveau.com';
 
 export interface Member {
   key: string;

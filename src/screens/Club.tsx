@@ -139,7 +139,7 @@ export function Club() {
           <div class="notice"><p class="h3">You're on the waitlist</p><p class="text" style={{ marginTop: 4 }}>Your confirmation email arrives within 3 days of signing up. Start reading in the meantime.</p></div>
         </section>
       )}
-      <p class="small" style={{ marginTop: 28 }}><a class="link" href={SITE_URL} target="_blank" rel="noopener">nouveaubookclub.netlify.app</a></p>
+      <p class="small" style={{ marginTop: 28 }}><a class="link" href={SITE_URL} target="_blank" rel="noopener">experiencenouveau.com</a></p>
 
       <FooterIcon />
       {adding && current && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={current.id} presetTitle={current.title} presetAuthor={current.author} coverUrl={current.coverUrl} preferElsewhere />}
