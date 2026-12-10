@@ -16,3 +16,4 @@ export const IconBell = () => (<svg viewBox="0 0 24 24" {...P}><path d="M6 16V11
 export const IconClub = () => (<svg viewBox="0 0 24 24" {...P}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9.5" r="2.4" /><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5" /></svg>);
 export const IconCalendar = () => (<svg viewBox="0 0 24 24" {...P}><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>);
 export const IconMail = () => (<svg viewBox="0 0 24 24" {...P}><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></svg>);
+export const IconHeadphones = () => (<svg viewBox="0 0 24 24" {...P}><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3.5" y="14" width="4" height="6" rx="1.2" /><rect x="16.5" y="14" width="4" height="6" rx="1.2" /></svg>);

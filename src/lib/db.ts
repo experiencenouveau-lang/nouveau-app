@@ -30,6 +30,8 @@ export interface Book {
   audioPos?: number;         // audiobook position (seconds)
   duration?: number;         // audiobook length (seconds)
   speed?: number;            // audiobook playback speed
+  parts?: { name: string; size: number; duration: number }[];   // audiobook files, in order (one or many)
+  chapters?: { title: string; start: number }[];                // chapter marks from an M4B, seconds from the start
 }
 
 export interface Settings {
@@ -86,15 +88,19 @@ export async function putFile(id: string, data: ArrayBuffer | Blob) {
   const ids = await localFileIds(); ids.add(id); await set('localFiles', [...ids], store);
   window.dispatchEvent(new Event('nv:files'));
 }
+/** Extra audio parts (part 0 is stored by putFile under the book id). */
+export const putPart = (id: string, i: number, blob: Blob) => set(`file:${id}#${i}`, blob, store);
+export const getPart = (id: string, i: number) => get<Blob>(i === 0 ? `file:${id}` : `file:${id}#${i}`, store);
 export async function dropLocalFile(id: string) {
-  await Promise.all([del(`file:${id}`, store), del(`cover:${id}`, store), del(`locations:${id}`, store)]);
+  const extra = (await keys(store)).map(String).filter((k) => k.startsWith(`file:${id}#`));
+  await Promise.all([del(`file:${id}`, store), del(`cover:${id}`, store), del(`locations:${id}`, store), ...extra.map((k) => del(k, store))]);
   const ids = await localFileIds(); ids.delete(id); await set('localFiles', [...ids], store);
 }
 
 /** One-time: record files saved before the app kept a list of them. */
 export async function migrateLocalFiles() {
   if ((await get('localFiles', store)) !== undefined) return;
-  const ids = (await keys(store)).map(String).filter((k) => k.startsWith('file:')).map((k) => k.slice(5));
+  const ids = (await keys(store)).map(String).filter((k) => k.startsWith('file:') && !k.includes('#')).map((k) => k.slice(5));
   await set('localFiles', ids, store);
 }
 

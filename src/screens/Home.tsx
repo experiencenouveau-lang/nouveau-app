@@ -77,7 +77,7 @@ export function Home() {
             <div class="card section" style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
               <div style={{ width: 92, flex: 'none' }}><Cover book={current} /></div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p class="small" style={{ margin: 0 }}>Continue reading</p>
+                <p class="small" style={{ margin: 0 }}>{current.kind === 'audio' ? 'Continue listening' : 'Continue reading'}</p>
                 <p class="h3" style={{ marginTop: 4 }}>{current.title}</p>
                 <p class="small" style={{ margin: '2px 0 12px' }}>{current.author}</p>
                 <Progress value={current.progress} />
@@ -85,7 +85,9 @@ export function Home() {
                   <span class="small">{pct(current.progress)}{current.kind === 'elsewhere' ? ` · p. ${current.currentPage} of ${current.totalPages}` : ''}</span>
                   {current.kind === 'epub'
                     ? <a class="btn btn-sm" href={`#/read/${current.id}`}>Continue</a>
-                    : <button class="btn btn-sm" onClick={() => setUpdating(current)}>Update page</button>}
+                    : current.kind === 'audio'
+                      ? <a class="btn btn-sm" href={`#/listen/${current.id}`}>Listen</a>
+                      : <button class="btn btn-sm" onClick={() => setUpdating(current)}>Update page</button>}
                 </div>
               </div>
             </div>

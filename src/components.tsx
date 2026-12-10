@@ -4,7 +4,8 @@ import { Book, Shelf, newId, patchBook, upsertBook } from './lib/db';
 import { importEpub } from './lib/epub';
 import { useCover } from './lib/hooks';
 import { go } from './lib/router';
-import { IconBook, IconUpload } from './lib/icons';
+import { IconBook, IconHeadphones, IconUpload } from './lib/icons';
+import { AUDIO_ACCEPT } from './lib/audio';
 import { SITE_URL, fetchContent, getCachedContent, inIosBrowser, requestLink, verifyCode, saveMember, sampleMember } from './lib/member';
 import { STAGING, sendFeedback, testerName, trackEvent } from './lib/track';
 
@@ -77,6 +78,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState(presetTitle ?? '');
   const [author, setAuthor] = useState(presetAuthor ?? '');
   const [total, setTotal] = useState('');
@@ -94,6 +96,22 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
     } catch (err) {
       console.error(err);
       setError('That file could not be opened. It may be protected (DRM) or not a valid EPUB.');
+    } finally { setBusy(false); }
+  }
+
+  async function onAudio(e: Event) {
+    const files = Array.from((e.target as HTMLInputElement).files ?? []);
+    if (!files.length) return;
+    setBusy(true); setError('');
+    try {
+      const { addAudiobook } = await import('./lib/audio');
+      const book = await addAudiobook(files, { shelf, catalogueId, title: presetTitle, author: presetAuthor });
+      trackEvent('book_added', `audio · ${shelf} · ${files.length}`);
+      onClose();
+      go(`/listen/${book.id}`);
+    } catch (err) {
+      console.error(err);
+      setError('Those files could not be added. Use MP3, M4A or M4B audiobook files that are not copy-protected (Audible files are protected).');
     } finally { setBusy(false); }
   }
 
@@ -128,6 +146,11 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
             <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Opening…' : 'Read it here'}</span>
               <span class="text">Import a DRM-free EPUB from your device. It stays on this device.</span></span>
           </button>
+          <button class="choice" onClick={() => audioRef.current?.click()} disabled={busy}>
+            <IconHeadphones />
+            <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Adding…' : 'Listen here'}</span>
+              <span class="text">Add an audiobook: one M4B or MP3 file, or several files for one book. It stays on this device.</span></span>
+          </button>
           </> : <>
           <button class="choice" onClick={() => fileRef.current?.click()} disabled={busy}>
             <IconUpload />
@@ -139,8 +162,15 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
             <span><span class="h3" style={{ display: 'block' }}>I'm reading it elsewhere</span>
               <span class="text">Paper, Kindle or Apple Books. Log your page and the app tracks your pace against the club.</span></span>
           </button>
+
+          <button class="choice" onClick={() => audioRef.current?.click()} disabled={busy}>
+            <IconHeadphones />
+            <span><span class="h3" style={{ display: 'block' }}>{busy ? 'Adding…' : 'Listen here'}</span>
+              <span class="text">Add an audiobook: one M4B or MP3 file, or several files for one book. It stays on this device.</span></span>
+          </button>
           </>}
           <input ref={fileRef} type="file" accept=".epub,application/epub+zip" hidden onChange={onFile} />
+          <input ref={audioRef} type="file" accept={AUDIO_ACCEPT} multiple hidden onChange={onAudio} />
           {error && <p class="text" style={{ marginTop: 14, color: '#B4441A' }}>{error}</p>}
           <div class="actions"><button class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button></div>
         </>
@@ -331,6 +361,10 @@ export function EditBookSheet({ book, onClose }: { book: Book; onClose: () => vo
   const [current, setCurrent] = useState(String(book.currentPage ?? 0));
   async function save(e: Event) {
     e.preventDefault();
+    if (book.kind !== 'elsewhere') {        // EPUBs and audiobooks: only the name and author
+      await patchBook(book.id, { title: title.trim() || book.title, author: author.trim() || book.author });
+      onClose(); return;
+    }
     const t = Math.max(1, Number(total) || 1), c = Math.max(0, Math.min(t, Number(current) || 0));
     await patchBook(book.id, { title: title.trim() || book.title, author: author.trim() || book.author, totalPages: t, currentPage: c, progress: c / t, finishedAt: c >= t ? (book.finishedAt ?? Date.now()) : undefined });
     onClose();
@@ -341,10 +375,10 @@ export function EditBookSheet({ book, onClose }: { book: Book; onClose: () => vo
         <p class="eyebrow">Edit book</p>
         <div class="field"><label for="et">Title</label><input id="et" class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} required /></div>
         <div class="field"><label for="ea">Author</label><input id="ea" class="input" value={author} onInput={(e) => setAuthor((e.target as HTMLInputElement).value)} /></div>
-        <div class="row" style={{ gap: 12 }}>
+        {book.kind === 'elsewhere' && <div class="row" style={{ gap: 12 }}>
           <div class="field" style={{ flex: 1 }}><label for="ec">Current page</label><input id="ec" class="input" type="number" inputMode="numeric" min="0" value={current} onInput={(e) => setCurrent((e.target as HTMLInputElement).value)} /></div>
           <div class="field" style={{ flex: 1 }}><label for="ep">Total pages</label><input id="ep" class="input" type="number" inputMode="numeric" min="1" value={total} onInput={(e) => setTotal((e.target as HTMLInputElement).value)} required /></div>
-        </div>
+        </div>}
         <div class="actions">
           <button type="button" class="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
           <button class="btn btn-sm" type="submit">Save</button>

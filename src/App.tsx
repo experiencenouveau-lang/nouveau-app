@@ -19,6 +19,7 @@ import { Welcome } from './screens/Welcome';
 import { QuizPlay } from './screens/QuizPlay';
 import { ClubJoin } from './screens/ClubJoin';
 import { PairScreen } from './components-sync';
+import { Listen, MiniPlayer } from './screens/Listen';
 import { startSync } from './lib/sync';
 import { migrateLocalFiles } from './lib/db';
 import { CODE_RE, refreshClub } from './lib/leagueclub';
@@ -107,7 +108,7 @@ export function App() {
       try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* storage blocked */ }
       const books = (await getBooks()).filter((b) => !b.finishedAt).sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt));
       const b = books[0];
-      const target = b ? { href: b.kind === 'epub' ? `#/read/${b.id}` : `#/book/${b.id}`, title: b.title } : { href: '#/library', title: '' };
+      const target = b ? { href: b.kind === 'epub' ? `#/read/${b.id}` : b.kind === 'audio' ? `#/listen/${b.id}` : `#/book/${b.id}`, title: b.title } : { href: '#/library', title: '' };
       setNudge(target);
       trackEvent('reminder_shown');
       try {
@@ -138,6 +139,7 @@ export function App() {
   switch (parts[0]) {
     case 'library': screen = <Library tab={parts[1]} />; break;
     case 'book': screen = <BookDetail id={parts[1]} />; break;
+    case 'listen': screen = <Listen id={parts[1]} />; break;
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
     case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
@@ -153,6 +155,7 @@ export function App() {
         ))}
       </nav>
       <main class="main">{screen}</main>
+      <MiniPlayer hidden={parts[0] === 'listen'} />
       <nav class="tabs" aria-label="Main">
         {NAV.map((n) => (
           <a class="tab" href={`#${n.href}`} aria-current={n.match(path) ? 'page' : undefined}><n.icon />{n.label}<span class="tab-dot" /></a>

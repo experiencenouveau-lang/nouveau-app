@@ -194,24 +194,28 @@ export function MissingFile({ book }: { book: Book }) {
   }, [book.id]);
   if (here !== false || (book.kind !== 'epub' && book.kind !== 'audio')) return null;
   const audio = book.kind === 'audio';
-  async function pick(f?: File) {
-    if (!f) return;
+  const nParts = book.parts?.length ?? 1;
+  async function pick(files: File[]) {
+    if (!files.length) return;
     setBusy(true); setMsg('');
     try {
-      if (audio) { const { attachAudio } = await import('./lib/audio'); await attachAudio(f, book.id); }
-      else await importEpub(f, { existingId: book.id });
+      if (audio) { const { attachAudio } = await import('./lib/audio'); await attachAudio(files, book.id); }
+      else await importEpub(files[0], { existingId: book.id });
       trackEvent('file_reattached', book.kind);
-    } catch { setMsg(audio ? "That file couldn't be added. Use an MP3, M4A or M4B audiobook." : "That file couldn't be opened. Use the book's EPUB file (not copy-protected)."); }
+    } catch (e) {
+      const m = String((e as Error).message || '');
+      setMsg(m.startsWith('parts:') ? `This audiobook has ${nParts} files. Select all ${nParts} together.` : audio ? "That file couldn't be added. Use an MP3, M4A or M4B audiobook." : "That file couldn't be opened. Use the book's EPUB file (not copy-protected).");
+    }
     setBusy(false);
   }
   return (
     <div class="notice missing-file">
       <p class="h3">Add the {audio ? 'audio' : 'book'} file on this device</p>
       <p class="text" style={{ marginTop: 4 }}>
-        This {audio ? 'audiobook' : 'book'} came from your other device. Files stay on each device, so add {book.fileName ? <b>{book.fileName}</b> : 'the file'} once here
+        This {audio ? 'audiobook' : 'book'} came from your other device. Files stay on each device, so add {book.fileName ? <b>{book.fileName}</b> : 'the file'}{audio && nParts > 1 ? ' (select them all at once)' : ''} once here
         (from Files, iCloud Drive or Google Drive). {audio ? "You'll carry on from where you stopped listening." : "You'll pick up on the same page."}
       </p>
-      <input ref={input} type="file" accept={audio ? 'audio/*,.m4b,.m4a,.mp3' : '.epub,application/epub+zip'} hidden onChange={(e) => pick((e.target as HTMLInputElement).files?.[0])} />
+      <input ref={input} type="file" accept={audio ? 'audio/*,.m4b,.m4a,.mp3' : '.epub,application/epub+zip'} multiple={audio && nParts > 1} hidden onChange={(e) => pick(Array.from((e.target as HTMLInputElement).files ?? []))} />
       <button class="btn btn-sm" style={{ marginTop: 12 }} disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Adding…' : 'Add the file'}</button>
       {msg && <p class="small" role="status" style={{ marginTop: 8, color: '#B4441A' }}>{msg}</p>}
     </div>

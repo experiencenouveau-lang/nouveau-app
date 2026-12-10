@@ -10,7 +10,7 @@ import { MissingFile, useHasLocalFile } from '../components-sync';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
-function Back({ to = '/library' }: { to?: string }) {
+export function Back({ to = '/library' }: { to?: string }) {
   return (
     <button class="row small" style={{ gap: 4, marginBottom: 24 }} onClick={() => (history.length > 1 ? history.back() : go(to))}>
       <span style={{ width: 18, height: 18, display: 'inline-flex' }}><IconBack /></span> Back
@@ -69,7 +69,7 @@ export function BookDetail({ id }: { id: string }) {
       <section class="section"><ReviewsCard title={book.title} author={book.author} /></section>
 
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
-        {book.kind === 'elsewhere' && <button class="small" style={{ marginRight: 20 }} onClick={() => setEditing(true)}>Edit details</button>}
+        <button class="small" style={{ marginRight: 20 }} onClick={() => setEditing(true)}>Edit details</button>
         <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from my library</button>
       </div>
       <FooterIcon />
@@ -100,7 +100,7 @@ export function ClubBookDetail({ id }: { id: string }) {
           <p class="text" style={{ marginTop: 16, maxWidth: 460 }}>{c.blurb}</p>
           <div class="row" style={{ marginTop: 20, flexWrap: 'wrap', gap: 10 }}>
             {mine
-              ? <a class="btn" href={mine.kind === 'epub' ? `#/read/${mine.id}` : `#/book/${mine.id}`}>Continue · {pct(mine.progress)}</a>
+              ? <a class="btn" href={mine.kind === 'epub' ? `#/read/${mine.id}` : mine.kind === 'audio' ? `#/listen/${mine.id}` : `#/book/${mine.id}`}>Continue · {pct(mine.progress)}</a>
               : <button class="btn" onClick={() => setAdding(true)}>Start reading</button>}
           </div>
         </div>
