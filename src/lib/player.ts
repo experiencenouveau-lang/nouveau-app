@@ -1,23 +1,31 @@
 // One audio player for the whole app, so listening carries on while you move around.
 // Plays an audiobook's parts back to back, saves the position, counts listening time and drives the lock screen.
 import { useEffect, useState } from 'preact/hooks';
-import { Book, addReadingSeconds, getBook, getCover, getPart, patchBook } from './db';
+import { Book, addReadingSeconds, getBook, getCover, getPart, getSettings, patchBook, saveSettings } from './db';
+import { CPS, TtsBook, getVoices, openTtsBook, pointCfi, rangeCfi, rankVoices, sentenceAtCfi, sentenceAtTime, silentWavUrl, ttsSupported } from './tts';
 import { trackEvent } from './track';
 
 export interface PlayerState {
   book: Book | null; playing: boolean; pos: number; total: number; speed: number; loading: boolean;
   sleepAt: number | null; sleepChapter: boolean; chapter: number; chapters: { title: string; start: number }[]; error: string;
+  tts: boolean; sentenceCfi: string; sentencePoint: string; voice: string;   // EPUB read aloud by the phone's voice
 }
 export const SPEEDS = [0.8, 1, 1.15, 1.25, 1.5, 1.75, 2];
 
 const audio = typeof Audio !== 'undefined' ? new Audio() : (null as unknown as HTMLAudioElement);
 if (audio) { audio.preload = 'auto'; audio.setAttribute('playsinline', ''); }
 let urls: string[] = [], offsets: number[] = [], part = 0, coverUrl = '';
-let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '' };
+let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '', tts: false, sentenceCfi: '', sentencePoint: '', voice: '' };
 const subs = new Set<(s: PlayerState) => void>();
 const emit = (patch: Partial<PlayerState>) => { st = { ...st, ...patch }; subs.forEach((f) => f(st)); };
 
-const globalPos = () => (offsets[part] ?? 0) + (audio.currentTime || 0);
+/* ---------- read-aloud (EPUB) state ---------- */
+let mode: 'audio' | 'tts' = 'audio';
+let tb: TtsBook | null = null, idx = 0, gen = 0, silentUrl = '', pausing = false, finishedAll = false;
+let voice: SpeechSynthesisVoice | null = null;
+const posOf = (i: number) => (tb && tb.sents[i] ? tb.sents[i].at / CPS : 0);
+
+const globalPos = () => (mode === 'tts' ? posOf(idx) : (offsets[part] ?? 0) + (audio.currentTime || 0));
 function chapterAt(pos: number) {
   const ch = st.chapters; let i = 0;
   for (let k = 0; k < ch.length; k++) if (ch[k].start <= pos + 0.5) i = k;
@@ -38,6 +46,13 @@ async function save(force = false) {
   const now = Date.now();
   if (!force && now - lastSave < 5000) return;
   lastSave = now;
+  if (mode === 'tts') {
+    if (!tb) return;
+    const progress = finishedAll ? 1 : Math.min(0.999, posOf(idx) / (tb.total || 1));
+    const cfi = pointCfi(tb, idx);
+    await patchBook(b.id, { ...(cfi ? { cfi } : {}), progress, chapter: st.chapters[st.chapter]?.title, lastReadAt: now, speed: st.speed, ...(finishedAll && !b.finishedAt ? { finishedAt: now } : {}) });
+    return;
+  }
   const pos = globalPos(), total = st.total || b.duration || 0;
   const progress = total ? Math.min(1, pos / total) : 0;
   await patchBook(b.id, { audioPos: pos, progress, lastReadAt: now, speed: st.speed, ...(progress > 0.995 && !b.finishedAt ? { finishedAt: now } : {}) });
@@ -56,6 +71,14 @@ async function setPart(i: number, at = 0, autoplay = st.playing) {
 
 /** Seeks to a position in the whole book (seconds). */
 export async function seek(pos: number) {
+  if (mode === 'tts') {
+    if (!tb) return;
+    idx = sentenceAtTime(tb, Math.max(0, Math.min(tb.total, pos))); finishedAll = false;
+    showSentence();
+    if (st.playing) speakFrom(idx);
+    save(true);
+    return;
+  }
   if (!urls.length) return;
   pos = Math.max(0, Math.min(st.total - 0.5, pos));
   let i = offsets.length - 1;
@@ -68,9 +91,16 @@ export const skip = (d: number) => seek(globalPos() + d);
 
 /** Opens an audiobook in the player (does not start playing). */
 export async function load(id: string) {
-  if (st.book?.id === id && urls.length) return;
+  if (st.book?.id === id && tb && !st.playing) {
+    // Already open but paused: if you've read on since, pick up from the reader's bookmark.
+    const b = await getBook(id), i = b?.cfi ? sentenceAtCfi(tb, b.cfi) : -1;
+    if (i >= 0 && i !== idx) { idx = i; finishedAll = false; showSentence(); }
+    return;
+  }
+  if (st.book?.id === id && (urls.length || tb)) return;
   await stop();
   const b = await getBook(id);
+  if (b?.kind === 'epub' && ttsSupported()) return loadTts(b);
   if (!b || b.kind !== 'audio') return;
   emit({ book: b, loading: true, error: '' });
   const n = b.parts?.length || 1;
@@ -91,28 +121,56 @@ export async function load(id: string) {
 }
 
 export async function play() {
+  if (mode === 'tts') {
+    if (!tb) return;
+    if (finishedAll) { idx = 0; finishedAll = false; }
+    // The silent track keeps the phone treating Nouveau as an audio app (lock-screen controls, background).
+    if (!silentUrl) silentUrl = silentWavUrl();
+    audio.loop = true;
+    if (audio.src !== silentUrl) audio.src = silentUrl;
+    audio.play().catch(() => { /* speech still works without it */ });
+    emit({ playing: true }); lastLog = Date.now(); trackEvent('tts_play');
+    speakFrom(idx);
+    return;
+  }
   if (!urls.length) return;
   audio.playbackRate = st.speed;
   try { await audio.play(); emit({ playing: true }); lastLog = Date.now(); trackEvent('audio_play'); }
   catch { emit({ playing: false }); }
 }
-export function pause() { audio.pause(); emit({ playing: false }); save(true); }
+export function pause() {
+  if (mode === 'tts') {
+    pausing = true; gen++;
+    try { speechSynthesis.cancel(); } catch { /* ignore */ }
+    audio.pause(); pausing = false;
+  } else audio.pause();
+  emit({ playing: false }); save(true);
+}
 export const toggle = () => (st.playing ? pause() : play());
 
-export function setSpeed(s: number) { audio.playbackRate = s; emit({ speed: s }); save(true); }
+export function setSpeed(s: number) {
+  if (mode === 'tts') { emit({ speed: s }); if (st.playing) speakFrom(idx); save(true); return; }
+  audio.playbackRate = s; emit({ speed: s }); save(true);
+}
 export const nextSpeed = () => setSpeed(SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length] ?? 1);
 
 /** Sleep timer: minutes, 'chapter' (end of this chapter) or 0 to cancel. */
 export function setSleep(v: number | 'chapter') {
   if (v === 'chapter') emit({ sleepChapter: true, sleepAt: null });
   else emit({ sleepChapter: false, sleepAt: v ? Date.now() + v * 60000 : null });
+  if (mode === 'tts' && st.playing) speakFrom(idx);   // the queued stretch is cut to fit the timer
 }
 
 export async function stop() {
   if (st.book) await save(true);
+  if (mode === 'tts') {
+    gen++; try { speechSynthesis.cancel(); } catch { /* ignore */ }
+    try { tb?.epub.destroy(); } catch { /* ignore */ }
+    tb = null; idx = 0; finishedAll = false; mode = 'audio'; audio.loop = false;
+  }
   audio.pause(); audio.removeAttribute('src'); audio.load();
   urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; offsets = []; part = 0;
-  emit({ book: null, playing: false, pos: 0, total: 0, sleepAt: null, sleepChapter: false, chapters: [], chapter: 0 });
+  emit({ book: null, playing: false, pos: 0, total: 0, sleepAt: null, sleepChapter: false, chapters: [], chapter: 0, tts: false, sentenceCfi: '', sentencePoint: '', voice: '' });
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
 }
 
@@ -134,6 +192,7 @@ function setMediaSession(b: Book) {
 
 if (audio) {
   audio.addEventListener('timeupdate', () => {
+    if (mode === 'tts') return;
     const pos = globalPos(), chapter = chapterAt(pos);
     if (st.sleepChapter && chapter !== st.chapter) { pause(); emit({ sleepChapter: false }); }
     if (st.sleepAt && Date.now() >= st.sleepAt) { pause(); emit({ sleepAt: null }); }
@@ -145,12 +204,23 @@ if (audio) {
     }
   });
   audio.addEventListener('ended', async () => {
+    if (mode === 'tts') return;
     if (part < urls.length - 1) { await setPart(part + 1, 0, true); emit({ playing: true }); }
     else { emit({ playing: false, pos: st.total }); await save(true); trackEvent('audio_finished'); }
   });
-  audio.addEventListener('pause', () => { if (st.playing && !audio.ended) emit({ playing: false }); });
-  audio.addEventListener('play', () => emit({ playing: true }));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
+  audio.addEventListener('pause', () => {
+    if (mode === 'tts') { if (st.playing && !pausing) pause(); return; }   // e.g. a phone call or headphones unplugged
+    if (st.playing && !audio.ended) emit({ playing: false });
+  });
+  audio.addEventListener('play', () => { if (mode !== 'tts') emit({ playing: true }); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { save(true); return; }
+    // Back from the lock screen: if the phone stopped the voice, carry on from the last sentence.
+    if (mode === 'tts' && st.playing && tb) {
+      try { speechSynthesis.resume(); } catch { /* ignore */ }
+      setTimeout(() => { if (st.playing && !speechSynthesis.speaking && !speechSynthesis.pending) speakFrom(idx); }, 400);
+    }
+  });
 }
 
 export function usePlayer() {
@@ -158,3 +228,101 @@ export function usePlayer() {
   useEffect(() => { subs.add(set); set(st); return () => { subs.delete(set); }; }, []);
   return s;
 }
+
+/* ---------- read-aloud (EPUB) ---------- */
+
+async function loadTts(b: Book) {
+  emit({ book: b, loading: true, error: '', tts: true, playing: false });
+  mode = 'tts';
+  try { tb = await openTtsBook(b.id); } catch { tb = null; }
+  if (!tb) { emit({ loading: false, error: 'missing' }); return; }
+  if (!tb.sents.length) { emit({ loading: false, error: 'empty' }); return; }
+  const [voices, s] = await Promise.all([getVoices(), getSettings()]);
+  const ranked = rankVoices(voices, tb.lang);
+  voice = ranked.find((v) => v.voiceURI === s.ttsVoice) ?? ranked[0] ?? null;
+  let start = sentenceAtCfi(tb, b.cfi);
+  if (start < 0) start = b.progress ? sentenceAtTime(tb, b.progress * tb.total) : 0;
+  idx = b.finishedAt && b.progress >= 1 ? 0 : start; finishedAll = false;
+  coverUrl && URL.revokeObjectURL(coverUrl);
+  const cover = b.hasCover ? await getCover(b.id) : undefined;
+  coverUrl = cover ? URL.createObjectURL(cover) : '';
+  emit({ total: tb.total, chapters: tb.chapters, speed: b.speed || 1, loading: false, voice: voice?.name ?? '' });
+  showSentence();
+  setMediaSession(b);
+}
+
+function showSentence() {
+  if (!tb) return;
+  const pos = posOf(idx);
+  emit({ pos, chapter: chapterAt(pos), sentenceCfi: rangeCfi(tb, idx), sentencePoint: pointCfi(tb, idx) });
+  if ('mediaSession' in navigator && st.total && navigator.mediaSession.setPositionState) {
+    try { navigator.mediaSession.setPositionState({ duration: st.total, position: Math.min(pos, st.total), playbackRate: st.speed }); } catch { /* ignore */ }
+  }
+}
+
+/** Queues a long stretch of sentences in one go, so the phone can keep reading while our code is paused. */
+function speakFrom(i: number) {
+  if (!tb) return;
+  const g = ++gen, sents = tb.sents;
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  let end = Math.min(sents.length, i + 600);
+  if (st.sleepChapter) { const sec = sents[i].sec; let k = i; while (k < end && sents[k].sec === sec) k++; end = Math.max(i + 1, k); }
+  if (st.sleepAt) {
+    const budget = Math.max(0, (st.sleepAt - Date.now()) / 1000) * CPS * st.speed;
+    let c = 0, k = i; while (k < end && c < budget) { c += sents[k].text.length + 1; k++; }
+    end = Math.max(i + 1, k);
+  }
+  for (let k = i; k < end; k++) {
+    const u = new SpeechSynthesisUtterance(sents[k].text);
+    u.rate = st.speed;
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = tb.lang;
+    u.onstart = () => { if (g === gen) onSentence(k); };
+    if (k === end - 1) u.onend = () => { if (g === gen) onStretchEnd(end); };
+    u.onerror = (e) => { if (g === gen && e.error !== 'interrupted' && e.error !== 'canceled' && k === end - 1) onStretchEnd(end); };
+    speechSynthesis.speak(u);
+  }
+}
+
+function onSentence(k: number) {
+  idx = k;
+  showSentence();
+  if (Date.now() - lastLog >= 15000) { addReadingSeconds(15); lastLog = Date.now(); }
+  if (st.sleepAt && Date.now() >= st.sleepAt) { emit({ sleepAt: null }); pause(); return; }
+  save();
+}
+
+function onStretchEnd(end: number) {
+  if (!st.playing || !tb) return;
+  if (end >= tb.sents.length) {
+    finishedAll = true; idx = tb.sents.length - 1;
+    gen++; audio.pause(); emit({ playing: false, pos: st.total }); save(true); trackEvent('tts_finished');
+    return;
+  }
+  if (st.sleepChapter) { idx = end; showSentence(); emit({ sleepChapter: false }); pause(); return; }
+  if (st.sleepAt && Date.now() >= st.sleepAt - 20000) { idx = end; showSentence(); emit({ sleepAt: null }); pause(); return; }
+  idx = end;
+  speakFrom(end);
+}
+
+/** Voices for the book being read aloud, best first. */
+export async function bookVoices(): Promise<SpeechSynthesisVoice[]> {
+  return rankVoices(await getVoices(), tb?.lang || 'en');
+}
+export async function setVoice(uri: string) {
+  const all = await getVoices();
+  voice = all.find((v) => v.voiceURI === uri) ?? voice;
+  const s = await getSettings(); await saveSettings({ ...s, ttsVoice: uri });
+  emit({ voice: voice?.name ?? '' });
+  if (mode === 'tts' && st.playing) speakFrom(idx);
+}
+/** Says one line in a voice, for trying voices out. */
+export function previewVoice(uri: string, text: string) {
+  const v = speechSynthesis.getVoices().find((x) => x.voiceURI === uri);
+  if (st.playing) pause();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); if (v) { u.voice = v; u.lang = v.lang; }
+  speechSynthesis.speak(u);
+}
+
+// Test hook (read-only): lets automated tests look at the read-aloud position.
+if (typeof window !== 'undefined') (window as any).__nvTts = { get tb() { return tb; }, get idx() { return idx; }, pointCfi, rangeCfi, sentenceAtCfi };

@@ -8,6 +8,7 @@ import { IconBack } from '../lib/icons';
 import { ReviewsCard } from '../components-reviews';
 import { MissingFile, useHasLocalFile } from '../components-sync';
 import { InsightCard } from '../components-insight';
+import { ttsSupported } from '../lib/tts';
 import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 export function Back({ to = '/library' }: { to?: string }) {
@@ -56,7 +57,10 @@ export function BookDetail({ id }: { id: string }) {
               : hasFile === false ? null
               : book.kind === 'audio'
                 ? <a class="btn" href={`#/listen/${book.id}`}>{(book.audioPos ?? 0) > 0 ? 'Continue listening' : 'Start listening'}</a>
-                : <a class="btn" href={`#/read/${book.id}`}>{book.progress > 0 ? 'Continue reading' : 'Start reading'}</a>}
+                : <>
+                  <a class="btn" href={`#/read/${book.id}`}>{book.progress > 0 ? 'Continue reading' : 'Start reading'}</a>
+                  {ttsSupported() && <a class="btn btn-ghost" href={`#/listen/${book.id}`}>Listen</a>}
+                </>}
             {book.finishedAt
               ? <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: undefined })}>Mark as reading</button>
               : <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: Date.now(), progress: 1, currentPage: book.totalPages ?? book.currentPage })}>Mark as finished</button>}

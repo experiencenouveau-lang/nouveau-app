@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import ePub, { Book as EpubBook, Rendition, NavItem } from 'epubjs';
+import ePub, { Book as EpubBook, EpubCFI, Rendition, NavItem } from 'epubjs';
+import { toggle as toggleListen, usePlayer } from '../lib/player';
+import { ttsSupported } from '../lib/tts';
+import { IconHeadphones } from '../lib/icons';
 import { Book, Settings, addReadingSeconds, getBook, getFile, getLocations, getSettings, patchBook, putLocations, saveSettings } from '../lib/db';
 import { go } from '../lib/router';
 import { IconBack, IconClose, IconToc, IconType } from '../lib/icons';
@@ -32,6 +35,24 @@ export function Reader({ id }: { id: string }) {
   const [pageInfo, setPageInfo] = useState('');
   const [hint, setHint] = useState(false);
   const [finished, setFinished] = useState(false);
+  const player = usePlayer();
+  const listening = player.tts && player.book?.id === id;
+  const hl = useRef('');
+
+  // Read along: highlight the sentence being spoken and keep it on screen.
+  useEffect(() => {
+    const r = renditionRef.current;
+    if (!r || status !== 'ready') return;
+    if (hl.current) { try { r.annotations.remove(hl.current, 'highlight'); } catch { /* gone */ } hl.current = ''; }
+    if (!listening || !player.sentenceCfi) return;
+    try { r.annotations.highlight(player.sentenceCfi, {}, undefined, 'tts-hl', { fill: '#F28C38', 'fill-opacity': '0.28', 'mix-blend-mode': 'multiply' }); hl.current = player.sentenceCfi; } catch { /* not in this view */ }
+    if (!player.playing || !player.sentencePoint) return;
+    try {
+      const loc: any = r.currentLocation(), cmp = new (EpubCFI as any)();
+      const off = !loc?.start?.cfi || cmp.compare(player.sentencePoint, loc.start.cfi) < 0 || cmp.compare(player.sentencePoint, loc.end.cfi) > 0;
+      if (off) r.display(player.sentencePoint);
+    } catch { /* ignore */ }
+  }, [listening, player.sentenceCfi, player.playing, status]);
 
   // Open the book.
   useEffect(() => {
@@ -199,6 +220,7 @@ export function Reader({ id }: { id: string }) {
           <span>{book?.title ?? ''}</span>
           {chapter && <span class="reader-sub">{chapter}</span>}
         </div>
+        {ttsSupported() && <a class="icon-btn" aria-label="Listen to this book" style={uiStyle} href={`#/listen/${id}`}><IconHeadphones /></a>}
         <button class="icon-btn" aria-label="Contents" style={uiStyle} onClick={() => setPanel('toc')} disabled={!toc.length}><IconToc /></button>
         <button class="icon-btn" aria-label="Text settings" style={uiStyle} onClick={() => setPanel('type')}><IconType /></button>
       </header>
@@ -240,6 +262,17 @@ export function Reader({ id }: { id: string }) {
           </div>
         )}
       </div>
+
+      {listening && (
+        <div class="reader-listen" role="region" aria-label="Read aloud">
+          <a href={`#/listen/${id}`} style={{ color: '#fff', textDecoration: 'none' }}>{player.playing ? 'Reading aloud' : 'Paused'}</a>
+          <button aria-label={player.playing ? 'Pause' : 'Play'} onClick={toggleListen}>
+            {player.playing
+              ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg>
+              : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>}
+          </button>
+        </div>
+      )}
 
       <footer class={`reader-bar bottom ${chrome ? '' : 'hidden'}`} style={{ background: theme.bg }}>
         <button class="icon-btn turn" aria-label="Previous page" style={uiStyle} onClick={prev}>‹</button>

@@ -3,7 +3,8 @@ import { Cover, Progress } from '../components';
 import { Back } from './BookDetail';
 import { useBooks } from '../lib/hooks';
 import { fmtTime } from '../lib/audio';
-import { load, nextSpeed, seek, setSleep, skip, toggle, usePlayer } from '../lib/player';
+import { bookVoices, load, nextSpeed, previewVoice, seek, setSleep, setVoice, skip, toggle, usePlayer } from '../lib/player';
+import { getSettings } from '../lib/db';
 import { useHasLocalFile } from '../components-sync';
 
 const IconPlay = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>;
@@ -16,16 +17,21 @@ export function Listen({ id }: { id: string }) {
   const books = useBooks();
   const book = books?.find((b) => b.id === id);
   const hasFile = useHasLocalFile(id);
-  const [sheet, setSheet] = useState<'' | 'sleep' | 'chapters'>('');
+  const [sheet, setSheet] = useState<'' | 'sleep' | 'chapters' | 'voice'>('');
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [chosen, setChosen] = useState('');
+  useEffect(() => { if (sheet === 'voice') { bookVoices().then(setVoices); getSettings().then((s) => setChosen(s.ttsVoice || '')); } }, [sheet]);
   const [drag, setDrag] = useState<number | null>(null);
 
   useEffect(() => { if (hasFile) load(id); }, [id, hasFile]);
 
   if (books === null || hasFile === undefined) return null;
-  if (!book) return <div class="page"><Back to={`/book/${id}`} /><p class="text">This audiobook isn't in your library.</p></div>;
+  if (!book) return <div class="page"><Back to={`/book/${id}`} /><p class="text">This book isn't in your library.</p></div>;
+  const reading = book.kind === 'epub';
+  if (p.book?.id === id && p.error === 'empty') return <div class="page"><Back to={`/book/${id}`} /><p class="text">This book has no text the phone can read aloud. It may be made of images only.</p></div>;
   if (!hasFile) return (
     <div class="page"><Back to={`/book/${id}`} />
-      <p class="text">This audiobook's file isn't on this device yet. Add it once and you'll carry on from where you stopped.</p>
+      <p class="text">This {reading ? 'book' : "audiobook"}'s file isn't on this device yet. Add it once and you'll carry on from where you stopped.</p>
       <a class="btn btn-sm" href={`#/book/${id}`} style={{ marginTop: 16 }}>Add the file</a>
     </div>
   );
@@ -64,14 +70,29 @@ export function Listen({ id }: { id: string }) {
           {p.sleepChapter ? 'Sleep: end of chapter' : p.sleepAt ? `Sleep: ${sleepLeft} min` : 'Sleep timer'}
         </button>
         {here && p.chapters.length > 1 && <button class="chip" onClick={() => setSheet('chapters')}>Chapters</button>}
+        {reading && <button class="chip" onClick={() => setSheet('voice')}>Voice</button>}
+        {reading && <a class="chip" href={`#/read/${id}`}>Read along</a>}
       </div>
       <div style={{ maxWidth: 420, margin: '26px auto 0' }}><Progress value={total ? pos / total : 0} /></div>
-      <p class="small" style={{ textAlign: 'center', marginTop: 8 }}>Your place is saved and syncs to your other devices. Keep listening while you use other apps or lock your phone.</p>
+      {reading
+        ? <p class="small" style={{ textAlign: 'center', marginTop: 8 }}>Read aloud by your phone's voice{p.voice ? ` (${p.voice})` : ''}. Listening and reading share one bookmark, and it syncs to your other devices. Times are estimates.</p>
+        : <p class="small" style={{ textAlign: 'center', marginTop: 8 }}>Your place is saved and syncs to your other devices. Keep listening while you use other apps or lock your phone.</p>}
 
       {sheet && (
         <div class="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setSheet(''); }}>
           <div class="sheet" role="dialog" aria-modal="true">
-            {sheet === 'sleep' ? <>
+            {sheet === 'voice' ? <>
+              <p class="h3">Voice</p>
+              <p class="small" style={{ marginTop: 4 }}>These are the voices on this device. On iPhone, better voices are free to download in Settings › Accessibility › Spoken Content › Voices (pick one marked Enhanced or Premium), then come back here.</p>
+              <div class="choice-list chapters">
+                {voices.length ? voices.map((v, i) => (
+                  <div class={`choice-row voice-row${(chosen ? v.voiceURI === chosen : i === 0) ? ' on' : ''}`}>
+                    <button class="voice-pick" onClick={() => { setVoice(v.voiceURI); setChosen(v.voiceURI); }}><span>{v.name}</span><span class="small">{v.lang}</span></button>
+                    <button class="link" aria-label={`Try ${v.name}`} onClick={() => previewVoice(v.voiceURI, 'Welcome to Nouveau. This is how I sound.')}>Try</button>
+                  </div>
+                )) : <p class="text">No voices found on this device.</p>}
+              </div>
+            </> : sheet === 'sleep' ? <>
               <p class="h3">Sleep timer</p>
               <div class="choice-list">
                 {[15, 30, 45, 60].map((m) => <button class="choice-row" onClick={() => { setSleep(m); setSheet(''); }}>{m} minutes</button>)}

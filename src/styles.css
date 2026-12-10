@@ -466,6 +466,14 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 @media (min-width: 900px) { .mini-player { left: auto; right: 24px; bottom: 24px; width: 380px; } }
 .has-mini .main { padding-bottom: 170px; }
 
+/* Read aloud */
+.voice-row { display: flex; align-items: center; gap: 12px; }
+.voice-pick { flex: 1; display: flex; justify-content: space-between; gap: 10px; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.reader-listen { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px 6px 14px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 13px; box-shadow: 0 6px 18px rgba(40,50,111,.25); }
+.reader-listen button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.reader-listen svg { width: 16px; height: 16px; }
+
 /* BookSwap */
 .swap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
 .swap-pair .h3 { margin: 2px 0; }
@@ -473,3 +481,4 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .swap-note { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--line); font-style: italic; }
 .swap-card .actions { margin-top: 16px; gap: 12px; align-items: center; }
 @media (max-width: 420px) { .swap-pair { grid-template-columns: 1fr; } }
+.page.listen { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
