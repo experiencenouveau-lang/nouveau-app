@@ -7,6 +7,9 @@ import { bundledQuizzes } from '../data/quizzes';
 
 const store = createStore('nouveau-quiz', 'kv');
 
+/** Every book-of-the-month quiz gives this long per question. Running out counts as a wrong answer. */
+export const QUESTION_SECONDS = 20;
+
 export interface QuizQuestion { q: string; options: string[]; answer: number; explanation?: string }
 export interface QuizSet {
   id: string;

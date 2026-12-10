@@ -10,7 +10,7 @@ import { LeaderboardCard } from '../components-leaderboard';
 import { chapterFor } from '../lib/clubapi';
 import { formatDate, sessionTimeLabel, todayIso } from '../lib/catalogue';
 import { IconCalendar } from '../lib/icons';
-import { useQuizzes } from '../lib/quiz';
+import { QUESTION_SECONDS, useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 import { useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
@@ -114,7 +114,7 @@ export function Club() {
                 <a class={`card quiz-card ${open ? '' : 'locked'}`} href={`#/quiz/${encodeURIComponent(q.id)}`}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p class="h3">{q.title}</p>
-                    <p class="small" style={{ marginTop: 2 }}>{q.questions.length} questions · {open ? (r ? `Your score: ${(r.first ?? r).score} of ${(r.first ?? r).total}${r.first && r.at !== r.first.at ? ' · counted' : ''}` : 'Ready') : `Unlocks at ${pct(q.unlockAt)}`}</p>
+                    <p class="small" style={{ marginTop: 2 }}>{q.questions.length} questions · {QUESTION_SECONDS}s each · {open ? (r ? `Your score: ${(r.first ?? r).score} of ${(r.first ?? r).total}${r.first && r.at !== r.first.at ? ' · counted' : ''}` : 'Ready') : `Unlocks at ${pct(q.unlockAt)}`}</p>
                     {!open && <div style={{ marginTop: 10 }}><Progress value={Math.min(1, progress / q.unlockAt)} /></div>}
                   </div>
                   <span class={`tag ${open ? '' : 'tag-muted'}`}>{open ? (r ? 'Retake' : 'Start') : 'Locked'}</span>

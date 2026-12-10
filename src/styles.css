@@ -282,6 +282,12 @@ img { display: block; max-width: 100%; }
 .quiz-card.locked .h3 { color: var(--muted); }
 .tag-muted { background: var(--surface); color: var(--muted); }
 .quiz-progress { display: flex; gap: 6px; }
+.quiz-timer { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.quiz-timer-bar { flex: 1; height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.quiz-timer-bar span { display: block; height: 100%; background: var(--navy); border-radius: 6px; transition: width .2s linear; }
+.quiz-timer.low .quiz-timer-bar span { background: var(--orange); }
+.quiz-timer-num { min-width: 32px; text-align: right; font-weight: 500; color: var(--navy); font-variant-numeric: tabular-nums; }
+.quiz-timer.low .quiz-timer-num { color: #B4441A; }
 .quiz-progress span { flex: 1; height: 4px; border-radius: 4px; background: var(--line); }
 .quiz-progress span.done { background: var(--sky); }
 .quiz-progress span.now { background: var(--navy); }
