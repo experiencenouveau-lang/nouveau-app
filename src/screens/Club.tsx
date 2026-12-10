@@ -14,6 +14,7 @@ import { useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 import { useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
+import { SwapCard } from '../components-swap';
 
 export function Club() {
   const { current, clubhouse, events, nextBook, closes } = useCatalogue();
@@ -99,6 +100,8 @@ export function Club() {
           {nextBook && <div class="notice" style={{ marginTop: 12 }}><p class="small" style={{ margin: 0 }}>Next month</p><p class="h3" style={{ marginTop: 4 }}>{nextBook.title}{nextBook.author ? ` by ${nextBook.author}` : ''}</p>{nextBook.chosenBy && <p class="small" style={{ marginTop: 2 }}>Chosen by {nextBook.chosenBy}</p>}</div>}
         </section>
       )}
+
+      <SwapCard />
 
       <section class="section">
         <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Quizzes</p>{sets.some((x) => x.status === 'draft') && <span class="small">Draft</span>}</div>

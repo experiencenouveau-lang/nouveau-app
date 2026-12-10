@@ -465,3 +465,11 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .mini-btn svg { width: 22px; height: 22px; }
 @media (min-width: 900px) { .mini-player { left: auto; right: 24px; bottom: 24px; width: 380px; } }
 .has-mini .main { padding-bottom: 170px; }
+
+/* BookSwap */
+.swap-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.swap-pair .h3 { margin: 2px 0; }
+.swap-pair .small { margin: 0; }
+.swap-note { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--line); font-style: italic; }
+.swap-card .actions { margin-top: 16px; gap: 12px; align-items: center; }
+@media (max-width: 420px) { .swap-pair { grid-template-columns: 1fr; } }
