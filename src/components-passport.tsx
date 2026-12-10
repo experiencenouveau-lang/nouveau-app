@@ -1,4 +1,6 @@
-import { Book } from './lib/db';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Book, getPhoto, savePhoto } from './lib/db';
+import { trackEvent } from './lib/track';
 import { Member } from './lib/member';
 import { chapterFor } from './lib/clubapi';
 
@@ -9,7 +11,75 @@ export function passportNo(key: string) {
   return 'NV' + String(h % 1000000).padStart(6, '0');
 }
 
-const fmt = (iso?: string) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase() : '—';
+/** Makes a small passport photo: 3:4, 300×400 JPEG, cropped from the centre (slightly high, where faces usually are). */
+export async function makePassportPhoto(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  const W = 300, H = 400, target = W / H;
+  let sw = bmp.width, sh = bmp.height, sx = 0, sy = 0;
+  if (sw / sh > target) { sw = Math.round(sh * target); sx = Math.round((bmp.width - sw) / 2); }
+  else { sh = Math.round(sw / target); sy = Math.round((bmp.height - sh) * 0.3); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, W, H);
+  bmp.close?.();
+  let q = 0.82, url = c.toDataURL('image/jpeg', q);
+  while (url.length > 60000 && q > 0.5) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }   // keep it light for syncing
+  return url;
+}
+
+export function usePhoto() {
+  const [p, setP] = useState('');
+  useEffect(() => {
+    const load = () => getPhoto().then((x) => setP(x.data));
+    load(); window.addEventListener('nv:photo', load);
+    return () => window.removeEventListener('nv:photo', load);
+  }, []);
+  return p;
+}
+
+/** The photo box: the silhouette until the member adds a picture; tap to add, change or remove. */
+function PhotoBox({ editable }: { editable: boolean }) {
+  const photo = usePhoto();
+  const input = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function pick(f?: File) {
+    if (!f) return;
+    setBusy(true); setErr('');
+    try { await savePhoto(await makePassportPhoto(f)); trackEvent('photo_added'); }
+    catch { setErr("That picture couldn't be used. Try a JPEG or PNG photo."); }
+    setBusy(false);
+  }
+  const inner = photo
+    ? <img src={photo} alt="Passport photo" />
+    : (
+      <svg viewBox="0 0 90 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <circle cx="45" cy="46" r="19" />
+        <path d="M8 120 C 8 92, 24 76, 45 76 S 82 92, 82 120 Z" />
+      </svg>
+    );
+  if (!editable) return <div class="pp-photo">{inner}</div>;
+  return (
+    <div class="pp-photo-wrap">
+      <button type="button" class={`pp-photo pp-photo-btn${photo ? ' has-photo' : ''}`} aria-label={photo ? 'Change or remove your passport photo' : 'Add a passport photo'}
+        disabled={busy} onClick={() => (photo ? setMenu(!menu) : input.current?.click())}>
+        {inner}
+        {!photo && <span class="pp-add" aria-hidden="true">{busy ? '…' : '+'}</span>}
+      </button>
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { pick((e.target as HTMLInputElement).files?.[0]); (e.target as HTMLInputElement).value = ''; }} />
+      {menu && (
+        <div class="pp-menu" role="menu">
+          <button role="menuitem" onClick={() => { setMenu(false); input.current?.click(); }}>Change photo</button>
+          <button role="menuitem" onClick={() => { setMenu(false); savePhoto(''); trackEvent('photo_removed'); }}>Remove photo</button>
+        </div>
+      )}
+      {err && <p class="pp-err" role="status">{err}</p>}
+    </div>
+  );
+}
+
+const fmt = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase() : '—'; };
 const mrzText = (s: string) => s.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '<');
 const pad = (s: string, n: number) => (s + '<'.repeat(n)).slice(0, n);
 
@@ -47,12 +117,7 @@ export function PassportPage({ member, name, books, onUnlink, note }: { member: 
       </div>
 
       <div class="pp-body">
-        <div class="pp-photo" aria-hidden="true">
-          <svg viewBox="0 0 90 120" preserveAspectRatio="xMidYMax meet">
-            <circle cx="45" cy="46" r="19" />
-            <path d="M8 120 C 8 92, 24 76, 45 76 S 82 92, 82 120 Z" />
-          </svg>
-        </div>
+        <PhotoBox editable={!!onUnlink} />
         <dl class="pp-fields">
           <div class="pp-wide"><dt>Name</dt><dd class="pp-name"><span>{name}<Squiggle /></span></dd></div>
           <div><dt>Status</dt><dd>{status}</dd></div>
