@@ -7,6 +7,7 @@ import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
 import { ReviewsCard } from '../components-reviews';
 import { MissingFile, useHasLocalFile } from '../components-sync';
+import { InsightCard } from '../components-insight';
 import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function Back({ to = '/library' }: { to?: string }) {
@@ -64,6 +65,7 @@ export function BookDetail({ id }: { id: string }) {
         </div>
       </div>
       <MissingFile book={book} />
+      <InsightCard title={book.title} author={book.author} pages={book.kind === 'elsewhere' ? book.totalPages : undefined} />
       <section class="section"><ReviewsCard title={book.title} author={book.author} /></section>
 
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
@@ -110,6 +112,8 @@ export function ClubBookDetail({ id }: { id: string }) {
           <ReadingPlan book={c} mine={mine} />
         </section>
       )}
+
+      <InsightCard title={c.title} author={c.author} />
 
       <section class="section">
         <p class="eyebrow">Sessions</p>

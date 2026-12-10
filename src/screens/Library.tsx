@@ -7,6 +7,7 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
+import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
 const TABS = [
@@ -54,6 +55,7 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
               );
             })}
           </div>
+          {(() => { const cur = catalogue.find((c) => c.shelf === 'nouveau' && c.current) ?? catalogue.find((c) => c.shelf === 'nouveau'); return cur ? <a class="insight-link" href={`#/club/${cur.id}`}><InsightCard title={cur.title} author={cur.author} compact /></a> : null; })()}
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
