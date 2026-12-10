@@ -14,6 +14,7 @@ const stagingHtml = {
 export default defineConfig(({ mode }) => ({
   base: './',
   build: { outDir: mode === 'staging' ? 'dist-staging' : 'dist' },
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' })) },
   plugins: [
     preact(),
     ...(mode === 'staging' ? [stagingHtml] : []),

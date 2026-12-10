@@ -20,6 +20,6 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       Promise.all(regs.map((r) => r.unregister())).then(() => caches?.keys?.().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))).then(() => location.reload());
     }).catch(() => {});
   } else {
-    import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+    import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true, onRegisteredSW: (_url, r) => import('./lib/update').then((u) => u.setRegistration(r)) })).catch(() => {});
   }
 }

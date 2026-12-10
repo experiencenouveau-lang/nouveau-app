@@ -9,6 +9,7 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
+import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
   const [s, setS] = useState<S | null>(null);
@@ -102,6 +103,7 @@ export function Settings() {
           <span class="h3">How to use Nouveau</span>
           <span class="text" style={{ display: 'block', marginTop: 4 }}>Step-by-step guides: your Home Screen, signing in, reading, quizzes, reminders and more.</span>
         </a>
+        <UpdateRow />
       </section>
 
       <section class="section">
@@ -118,6 +120,21 @@ export function Settings() {
       {confirming === 'leave' && club && <ConfirmSheet title={`Leave ${club.name}?`} text="Your books and reading stay on this device. You can rejoin any time with your club's link." action="Leave club" onConfirm={async () => { setConfirming(null); await leaveClub(); setToast(`You've left ${club.name}`); }} onClose={() => setConfirming(null)} />}
       {confirming === 'unlink' && <ConfirmSheet title="Unlink this device?" text="Your books stay on this device. You can link again any time with your email." action="Unlink" onConfirm={async () => { setConfirming(null); await unlinkMember(); setToast('Membership unlinked'); }} onClose={() => setConfirming(null)} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
+    </div>
+  );
+}
+
+function UpdateRow() {
+  const [state, setState] = useState<'' | 'checking' | 'updating' | 'latest' | 'unavailable'>('');
+  const msg = { '': '', checking: 'Checking…', updating: 'Updating now. The app will restart in a moment.', latest: "You're on the latest version.", unavailable: 'Updates are checked when you open the app online.' }[state];
+  return (
+    <div class="card" style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 160 }}>
+        <span class="h3">App version</span>
+        <span class="small" style={{ display: 'block', marginTop: 2 }}>{BUILD_DATE ? `Updated ${BUILD_DATE}` : 'Nouveau'}{msg ? ` · ${msg}` : ''}</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" disabled={state === 'checking' || state === 'updating'}
+        onClick={async () => { setState('checking'); setState(await checkForUpdate()); }}>Check for updates</button>
     </div>
   );
 }
