@@ -6,6 +6,7 @@ import { ReadingPlan, SessionRow } from '../components-club';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
 import { ReviewsCard } from '../components-reviews';
+import { MissingFile, useHasLocalFile } from '../components-sync';
 import { AddBookSheet, ConfirmSheet, EditBookSheet, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
 
 function Back({ to = '/library' }: { to?: string }) {
@@ -19,6 +20,7 @@ function Back({ to = '/library' }: { to?: string }) {
 const layout = { display: 'grid', gridTemplateColumns: 'minmax(110px, 160px) 1fr', gap: 28, alignItems: 'start' } as const;
 
 export function BookDetail({ id }: { id: string }) {
+  const hasFile = useHasLocalFile(id);
   const books = useBooks();
   const [updating, setUpdating] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -48,26 +50,30 @@ export function BookDetail({ id }: { id: string }) {
             {pct(book.progress)} read{book.kind === 'elsewhere' ? ` · page ${book.currentPage} of ${book.totalPages}` : book.chapter ? ` · ${book.chapter}` : ''}
           </p>
           <div class="row" style={{ marginTop: 20, flexWrap: 'wrap', gap: 10 }}>
-            {book.kind === 'epub'
-              ? <a class="btn" href={`#/read/${book.id}`}>{book.progress > 0 ? 'Continue reading' : 'Start reading'}</a>
-              : <button class="btn" onClick={() => setUpdating(true)}>Update page</button>}
+            {book.kind === 'elsewhere'
+              ? <button class="btn" onClick={() => setUpdating(true)}>Update page</button>
+              : hasFile === false ? null
+              : book.kind === 'audio'
+                ? <a class="btn" href={`#/listen/${book.id}`}>{(book.audioPos ?? 0) > 0 ? 'Continue listening' : 'Start listening'}</a>
+                : <a class="btn" href={`#/read/${book.id}`}>{book.progress > 0 ? 'Continue reading' : 'Start reading'}</a>}
             {book.finishedAt
               ? <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: undefined })}>Mark as reading</button>
               : <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: Date.now(), progress: 1, currentPage: book.totalPages ?? book.currentPage })}>Mark as finished</button>}
           </div>
-          <p class="small" style={{ marginTop: 16 }}>{book.kind === 'epub' ? 'Stored on this device.' : 'Reading elsewhere. Progress logged by page.'}</p>
+          {hasFile !== false && <p class="small" style={{ marginTop: 16 }}>{book.kind === 'epub' ? 'Book file stored on this device. Your place syncs to your other devices.' : book.kind === 'audio' ? 'Audio file stored on this device. Your place syncs to your other devices.' : 'Reading elsewhere. Progress logged by page.'}</p>}
         </div>
       </div>
+      <MissingFile book={book} />
       <section class="section"><ReviewsCard title={book.title} author={book.author} /></section>
 
       <div style={{ marginTop: 40, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
         {book.kind === 'elsewhere' && <button class="small" style={{ marginRight: 20 }} onClick={() => setEditing(true)}>Edit details</button>}
-        <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from this device</button>
+        <button class="small" style={{ color: '#B4441A' }} onClick={() => setConfirming(true)}>Remove from my library</button>
       </div>
       <FooterIcon />
       {updating && <UpdatePageSheet book={book} onClose={() => setUpdating(false)} />}
       {editing && <EditBookSheet book={book} onClose={() => setEditing(false)} />}
-      {confirming && <ConfirmSheet title="Remove this book?" text="The book and your reading position will be deleted from this device." action="Remove" onConfirm={remove} onClose={() => setConfirming(false)} />}
+      {confirming && <ConfirmSheet title="Remove this book?" text="It leaves your library and your reading position is deleted, on this device and on your other linked devices." action="Remove" onConfirm={remove} onClose={() => setConfirming(false)} />}
     </div>
   );
 }

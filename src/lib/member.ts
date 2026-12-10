@@ -59,6 +59,16 @@ export async function verifyCode(email: string, code: string): Promise<Member | 
   return m;
 }
 
+/** Links this device with a code from another linked device (QR or typed). */
+export async function claimPairing(code: string): Promise<Member | 'expired' | null> {
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'pairclaim', code }) });
+  const r = await res.json() as { ok: boolean; reason?: string; key?: string; firstName: string; city: string; pioneer: boolean; status: 'member' | 'waitlist'; since?: string };
+  if (!r.ok || !r.key) return r.reason === 'expired' ? 'expired' : null;
+  const m: Member = { key: r.key, firstName: r.firstName, city: r.city, pioneer: r.pioneer, status: r.status, since: r.since, linkedAt: Date.now() };
+  await saveMember(m);
+  return m;
+}
+
 /** iPhone/iPad Safari, not the home-screen app: the two keep separate data. */
 export const inIosBrowser = () => {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

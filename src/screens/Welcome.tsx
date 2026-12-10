@@ -25,6 +25,7 @@ export function Welcome() {
       {mode === 'choose' && (
         <div style={{ marginTop: 36, display: 'grid', gap: 10 }}>
           <button class="btn" onClick={() => { setMode('link'); trackEvent('onboard_link_start'); }}>I've signed up on the website</button>
+          <a class="btn btn-ghost" href="#/pair">Link with another device</a>
           <button class="btn btn-ghost" onClick={() => setMode('guest')}>Continue without linking</button>
         </div>
       )}

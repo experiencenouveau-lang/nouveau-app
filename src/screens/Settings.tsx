@@ -5,6 +5,7 @@ import { GUIDE_URL, unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
 import { STAGING, trackEvent } from '../lib/track';
 import { PassportPage } from '../components-passport';
+import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
@@ -56,9 +57,12 @@ export function Settings() {
             <p class="h3">Link your membership</p>
             <p class="text" style={{ marginTop: 4 }}>Signed up on the website? We'll email you a 6-digit code that brings in your name, city and membership.</p>
             <LinkMembership />
+            <p class="small" style={{ marginTop: 14 }}>Already signed in on another device? <a class="link" href="#/pair">Link with another device</a></p>
           </div>
         )}
       </section>
+
+      {member && !member.sample && !STAGING && <section class="section"><p class="eyebrow">Your devices</p><DevicesCard /></section>}
 
       {club && (
         <section class="section">

@@ -18,6 +18,9 @@ import { Settings } from './screens/Settings';
 import { Welcome } from './screens/Welcome';
 import { QuizPlay } from './screens/QuizPlay';
 import { ClubJoin } from './screens/ClubJoin';
+import { PairScreen } from './components-sync';
+import { startSync } from './lib/sync';
+import { migrateLocalFiles } from './lib/db';
 import { CODE_RE, refreshClub } from './lib/leagueclub';
 
 const NAV = [
@@ -52,6 +55,14 @@ async function handleIncomingLink(setToast: (t: string) => void) {
   }
 }
 
+/** "#pair=<code>" from a QR scanned with the phone's camera: link this device. */
+function takePairCode(): string | null {
+  const m = location.hash.match(/^#pair=([A-Za-z0-9-]{8,9})$/);
+  if (!m) return null;
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+  return m[1];
+}
+
 /** "#club=<code>" from a League club's members' link: returns the code and clears it from the address. */
 function takeClubCode(): string | null {
   const m = location.hash.match(/^#club=([A-Za-z2-9]{8})$/);
@@ -67,15 +78,18 @@ export function App() {
   const [toast, setToast] = useState('');
   const [linking, setLinking] = useState(/^#(member=|sample-member)/.test(location.hash));
   const [clubCode, setClubCode] = useState<string | null>(() => takeClubCode());
+  const [pairCode, setPairCode] = useState<string | null>(() => takePairCode());
 
   useEffect(() => {
     handleIncomingLink(setToast).finally(() => setLinking(false));
+    migrateLocalFiles().finally(startSync);
     initCatalogue();
     refreshMember();
     refreshClub();
     const on = () => {
       if (/^#(member=|sample-member)/.test(location.hash)) handleIncomingLink(setToast);
       const c = takeClubCode(); if (c) setClubCode(c);
+      const p = takePairCode(); if (p) setPairCode(p);
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -108,6 +122,9 @@ export function App() {
 
   if (!settings || member === undefined) return null;
   const parts = path.split('/').filter(Boolean);
+
+  // Linking this device from another one (QR or code).
+  if (pairCode !== null || parts[0] === 'pair') return <PairScreen initial={pairCode ?? undefined} onDone={(t) => { setPairCode(null); if (t) setToast(t); go('/'); }} />;
 
   // A League club's members' link.
   if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go('/'); }} />;

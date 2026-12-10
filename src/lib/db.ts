@@ -1,10 +1,10 @@
 // Offline storage on the device (IndexedDB via idb-keyval).
-import { get, set, del, createStore } from 'idb-keyval';
+import { get, set, del, keys, createStore } from 'idb-keyval';
 
 const store = createStore('nouveau', 'kv');
 
 export type Shelf = 'nouveau' | 'league' | 'personal';
-export type Kind = 'epub' | 'elsewhere';
+export type Kind = 'epub' | 'elsewhere' | 'audio';
 
 export interface Book {
   id: string;
@@ -23,6 +23,13 @@ export interface Book {
   addedAt: number;
   lastReadAt?: number;
   finishedAt?: number;
+  u?: number;                // last change (ms), for sync between devices
+  fileHash?: string;         // fingerprint of the book or audio file, to recognise it on another device
+  fileSize?: number;
+  fileName?: string;
+  audioPos?: number;         // audiobook position (seconds)
+  duration?: number;         // audiobook length (seconds)
+  speed?: number;            // audiobook playback speed
 }
 
 export interface Settings {
@@ -48,6 +55,7 @@ export async function getBook(id: string) {
   return (await getBooks()).find((b) => b.id === id);
 }
 export async function upsertBook(book: Book) {
+  book = { ...book, u: Date.now() };
   const books = await getBooks();
   const i = books.findIndex((b) => b.id === book.id);
   if (i >= 0) books[i] = book; else books.push(book);
@@ -57,16 +65,53 @@ export async function patchBook(id: string, patch: Partial<Book>) {
   const books = await getBooks();
   const i = books.findIndex((b) => b.id === id);
   if (i < 0) return;
-  books[i] = { ...books[i], ...patch };
+  books[i] = { ...books[i], ...patch, u: Date.now() };
   await saveBooks(books);
 }
 export async function removeBook(id: string) {
+  const tomb = await getTomb(); tomb[id] = Date.now(); await set('tomb', tomb, store);
   await saveBooks((await getBooks()).filter((b) => b.id !== id));
-  await Promise.all([del(`file:${id}`, store), del(`cover:${id}`, store), del(`locations:${id}`, store)]);
+  await dropLocalFile(id);
 }
 
-export const putFile = (id: string, data: ArrayBuffer) => set(`file:${id}`, data, store);
-export const getFile = (id: string) => get<ArrayBuffer>(`file:${id}`, store);
+/** Deleted books (id -> time), so a deletion reaches the other devices. */
+export const getTomb = async () => (await get<Record<string, number>>('tomb', store)) ?? {};
+export const setTomb = (t: Record<string, number>) => set('tomb', t, store);
+
+// Which book and audio files are on this device (the files themselves never leave it).
+export const localFileIds = async () => new Set((await get<string[]>('localFiles', store)) ?? []);
+export async function hasLocalFile(id: string) { return (await localFileIds()).has(id); }
+export async function putFile(id: string, data: ArrayBuffer | Blob) {
+  await set(`file:${id}`, data, store);
+  const ids = await localFileIds(); ids.add(id); await set('localFiles', [...ids], store);
+  window.dispatchEvent(new Event('nv:files'));
+}
+export async function dropLocalFile(id: string) {
+  await Promise.all([del(`file:${id}`, store), del(`cover:${id}`, store), del(`locations:${id}`, store)]);
+  const ids = await localFileIds(); ids.delete(id); await set('localFiles', [...ids], store);
+}
+
+/** One-time: record files saved before the app kept a list of them. */
+export async function migrateLocalFiles() {
+  if ((await get('localFiles', store)) !== undefined) return;
+  const ids = (await keys(store)).map(String).filter((k) => k.startsWith('file:')).map((k) => k.slice(5));
+  await set('localFiles', ids, store);
+}
+
+/** Fingerprint of a file: SHA-256 of its first 4 MB plus its size. Quick even for large audiobooks. */
+export async function fingerprint(file: Blob): Promise<string> {
+  const head = await file.slice(0, 4 * 1024 * 1024).arrayBuffer();
+  const sizeBytes = new TextEncoder().encode(':' + file.size);
+  const buf = new Uint8Array(head.byteLength + sizeBytes.length); buf.set(new Uint8Array(head)); buf.set(sizeBytes, head.byteLength);
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return Array.from(h.slice(0, 12), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+export const getFileBlob = (id: string) => get<Blob | ArrayBuffer>(`file:${id}`, store);
+export async function getFile(id: string): Promise<ArrayBuffer | undefined> {
+  const f = await get<Blob | ArrayBuffer>(`file:${id}`, store);
+  return f instanceof Blob ? f.arrayBuffer() : f;
+}
 export const putCover = (id: string, blob: Blob) => set(`cover:${id}`, blob, store);
 export const getCover = (id: string) => get<Blob>(`cover:${id}`, store);
 export const putLocations = (id: string, json: string) => set(`locations:${id}`, json, store);
@@ -75,9 +120,27 @@ export const getLocations = (id: string) => get<string>(`locations:${id}`, store
 export async function getSettings(): Promise<Settings> {
   return { ...defaultSettings, ...((await get<Settings>('settings', store)) ?? {}) };
 }
+/** Settings that follow the member to other devices (the rest stay with this device). */
+export const SYNCED_SETTINGS = ['name', 'reminders', 'fontSize', 'theme', 'pageFlip'] as const;
 export async function saveSettings(s: Settings) {
+  const prev = await getSettings();
+  if (SYNCED_SETTINGS.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(s[k]))) await set('settingsU', Date.now(), store);
   await set('settings', s, store);
   window.dispatchEvent(new Event('nv:settings'));
+}
+export const getSettingsU = async () => (await get<number>('settingsU', store)) ?? 0;
+/** Used by sync: store settings that came from another device without marking them as a new change. */
+export async function applySyncedSettings(s: Settings, u: number) {
+  await set('settings', s, store); await set('settingsU', u, store);
+  window.dispatchEvent(new Event('nv:settings'));
+}
+
+// Passport photo: a small square JPEG (data URL). '' means removed.
+export interface Photo { data: string; u: number }
+export const getPhoto = async () => (await get<Photo>('photo', store)) ?? { data: '', u: 0 };
+export async function savePhoto(data: string, u = Date.now()) {
+  await set('photo', { data, u }, store);
+  window.dispatchEvent(new Event('nv:photo'));
 }
 
 // Reading time: minutes per day, keyed YYYY-MM-DD (device local time).
@@ -93,6 +156,8 @@ export async function addReadingSeconds(seconds: number) {
   const k = dayKey();
   log[k] = Math.round(((log[k] ?? 0) + seconds / 60) * 100) / 100;
   await set('log', log, store);
+  window.dispatchEvent(new Event('nv:log'));
 }
+export const setLog = (l: ReadingLog) => set('log', l, store);
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);

@@ -235,7 +235,7 @@ export function Reader({ id }: { id: string }) {
         {status !== 'ready' && (
           <div class="reader-msg">
             {status === 'loading' && <p class="small">Opening book…</p>}
-            {status === 'missing' && <><p class="text">This book isn't stored on this device.</p><a class="btn btn-sm" href="#/library/mine" style={{ marginTop: 16 }}>Go to library</a></>}
+            {status === 'missing' && <><p class="text">This book's file isn't on this device yet. Add it once and you'll pick up where you left off.</p><a class="btn btn-sm" href={`#/book/${id}`} style={{ marginTop: 16 }}>Add the file</a></>}
             {status === 'error' && <><p class="text">This EPUB could not be displayed. It may be protected (DRM) or damaged.</p><a class="btn btn-sm" href="#/library/mine" style={{ marginTop: 16 }}>Go to library</a></>}
           </div>
         )}

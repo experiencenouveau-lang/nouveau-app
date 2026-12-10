@@ -31,6 +31,7 @@ export function quizzesFor(bookId: string): QuizSet[] {
 export const findQuiz = (id: string) => [...remote, ...bundledQuizzes].find((s) => s.id === id);
 
 export async function getResults(): Promise<Record<string, QuizResult>> { return (await get('results', store)) ?? {}; }
+export async function setResults(all: Record<string, QuizResult>) { await set('results', all, store); window.dispatchEvent(new Event('nv:quiz-sync')); }
 /** Saves the latest attempt and keeps the first attempt, which is the one that counts for the leaderboard. */
 export async function saveResult(id: string, r: QuizResult): Promise<{ isFirst: boolean }> {
   const all = await getResults();
