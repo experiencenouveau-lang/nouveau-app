@@ -1,0 +1,30 @@
+process.env.STRICT='1';
+const m=require('./gasmock.js'); const {ctx,book,stats,reset}=m;
+const st=book.insertSheet('Settings'); st.d=[['Setting','Value'],['App link','https://x/app/'],['Book title','Baba Segi'],['Auto-approve clubs after','1000']];
+const P=d=>JSON.parse(ctx.doPost({parameter:{},postData:{type:'text/plain',contents:JSON.stringify(d)}}).t);
+const G=p=>JSON.parse(ctx.doGet({parameter:p}).t);
+const N=+process.env.CLUBS||100, MEM=+process.env.MEM||30;
+const lt=()=>book.getSheetByName('League clubs');
+console.time('seed');
+for(let i=0;i<N;i++){ ctx.doPost({parameter:{action:'league',club:'Club '+i,country:'Nigeria',city:'Lagos',contact_email:`c${i}@x.com`}}); P({type:'decide',t:lt().d[i+1][13],d:'approve'}); }
+const clubs=lt().d.slice(1).map(r=>({code:r[12],host:r[16]}));
+const hex=n=>n.toString(16).padStart(32,'0');
+let dev=0;
+clubs.forEach((c,i)=>{ P({type:'clubsave',host:c.host,fields:{bookTitle:'Book '+(i%10),bookAuthor:'A',logo:'data:image/jpeg;base64,'+'A'.repeat(8000)}});
+  P({type:'clubquiz',host:c.host,set:'S1',unlock:10,questions:Array.from({length:10},(_,k)=>({q:'Q'+k,a:'a',b:'b',c:'c',d:'d',answer:'A'}))});
+  for(let e=0;e<10;e++) P({type:'clubevent',host:c.host,event:{date:'2027-01-'+String(e+10).padStart(2,'0'),title:'E'+e}});
+  for(let k=0;k<MEM;k++){ const d=hex(++dev); P({type:'clubjoin',code:c.code,device:d,name:'M'+k}); P({type:'clubprogress',code:c.code,device:d,name:'M'+k,book:'Book '+(i%10),progress:.3}); P({type:'clubscore',code:c.code,device:d,name:'M'+k,book:'Book '+(i%10),set:'S1',score:7,total:10}); }
+});
+console.timeEnd('seed');
+console.log('rows:',Object.fromEntries(book.sheets.map(s=>[s.name,s.d.length])));
+const cells=book.sheets.reduce((a,s)=>a+s.d.length*Math.max(...s.d.map(r=>r.length),0),0); console.log('approx cells used:',cells, '(Google limit 10,000,000 per spreadsheet)');
+const meas=(label,fn)=>{reset(); const t=Date.now(); const r=fn(); const s=stats(); console.log(label.padEnd(26),'reads',String(s.READS).padStart(3),'cells read',String(s.CELLS).padStart(8),'payload',String(JSON.stringify(r).length).padStart(8),'B'); };
+const c=clubs[5];
+meas('GET content (every app)',()=>G({action:'content'}));
+meas('GET clubspace (member)',()=>G({action:'clubspace',code:c.code}));
+meas('GET opentable',()=>G({action:'opentable'}));
+meas('GET quizbank',()=>G({action:'quizbank',book:'Book 5'}));
+meas('POST hostget',()=>P({type:'hostget',host:c.host}));
+meas('POST clubprogress',()=>P({type:'clubprogress',code:c.code,device:hex(5*MEM+1),name:'x',book:'Book 5',progress:.5}));
+meas('POST clubscore',()=>P({type:'clubscore',code:c.code,device:hex(5*MEM+1),name:'x',book:'Book 5',set:'S2',score:1,total:2}));
+meas('POST clubjoin',()=>P({type:'clubjoin',code:c.code,device:hex(999999),name:'new'}));
