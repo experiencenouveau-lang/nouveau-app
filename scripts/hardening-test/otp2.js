@@ -1,0 +1,10 @@
+process.env.STRICT='1'; const assert=require('assert'); const {ctx,book,mails}=require('./gasmock.js');
+const sh=book.sheets[0]; sh.d=[["Timestamp","First name","Email","City","Pioneer","Source","Welcome sent","Confirmation sent","Day 2 sent","App key"],[new Date(),'Tobi','t@x.com','Abuja','No','','x','x','x','a1'.repeat(16)]];
+book.insertSheet('Settings').d=[['Setting','Value'],['App link','https://p/app/']];
+const G=p=>JSON.parse(ctx.doGet({parameter:p}).t);
+const code=()=>JSON.parse(require('./gasmock.js').ctx.CacheService.getScriptCache().get('otp-t@x.com')).c;
+G({action:'sendlink',email:'t@x.com'}); const c1=code(); assert.equal(G({action:'verify',email:'t@x.com',code:c1}).ok,true);
+assert.equal(G({action:'verify',email:'t@x.com',code:c1}).ok,false,'a used code does not work twice');
+const n=mails.length; G({action:'sendlink',email:'t@x.com'}); assert.equal(mails.length,n+1,'after signing in, a new code can be requested straight away');
+const n2=mails.length; G({action:'sendlink',email:'t@x.com'}); assert.equal(mails.length,n2,'an unused code still throttles repeat requests for 5 minutes');
+console.log('OTP2 OK');
