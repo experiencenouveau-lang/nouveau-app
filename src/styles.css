@@ -500,7 +500,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--orange); }
-.code-input { letter-spacing: 3px; font-size: 18px; text-transform: uppercase; }
+.host-code { letter-spacing: 3px; font-size: 18px; text-transform: uppercase; }
 .q-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .q-opt { display: flex; align-items: center; gap: 10px; }
 .q-opt input[type="radio"] { width: 20px; height: 20px; flex: none; accent-color: var(--orange); }

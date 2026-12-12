@@ -57,7 +57,7 @@ export function Host({ initial }: { initial?: string }) {
       <p class="text" style={{ marginTop: 8 }}>Host tools are for League club hosts. Enter the host code from your club's approval email.</p>
       <form onSubmit={signIn} class="card" style={{ marginTop: 24 }}>
         <div class="field" style={{ marginTop: 0 }}><label for="hc">Host code</label>
-          <input id="hc" class="input code-input" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase())} maxLength={14} autoComplete="off" autoCapitalize="characters" spellcheck={false} placeholder="12 characters" /></div>
+          <input id="hc" class="input host-code" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase())} maxLength={14} autoComplete="off" autoCapitalize="characters" spellcheck={false} placeholder="12 characters" /></div>
         <div class="actions" style={{ justifyContent: 'flex-start' }}><button class="btn" disabled={busy || code.replace(/\W/g, '').length < 12}>Open host tools</button></div>
       </form>
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
