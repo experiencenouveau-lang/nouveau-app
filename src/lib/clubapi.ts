@@ -53,15 +53,17 @@ export async function resendScores() {
   try {
     if (!(await identity())) return;
     const all = await getResults();
+    let sent = 0;
     for (const [id, r] of Object.entries(all)) {
       if (!r.first || r.first.sent || id.startsWith('club:')) continue;
       const quiz = findQuiz(id);
       if (!quiz) continue;
       try {
         const res = await submitScore(bookTitleFor(quiz.bookId), quiz.title, r.first.score, r.first.total);
-        if (res?.ok) await markSent(id);
+        if (res?.ok) { await markSent(id); sent++; }
       } catch { /* try again next time */ }
     }
+    if (sent) window.dispatchEvent(new Event('nv:quiz'));      // leaderboards on screen refresh
   } finally { resending = false; }
 }
 

@@ -88,6 +88,7 @@ export function App() {
     migrateLocalFiles().finally(startSync);
     initCatalogue().then(() => { resendScores(); sendStats(currentBookId()); });
     window.addEventListener('online', () => resendScores());
+    window.addEventListener('nv:member', () => resendScores());   // a quiz taken before linking reaches the leaderboard once linked
     refreshMember();
     refreshClub();
     const on = () => {
