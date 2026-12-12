@@ -1,17 +1,31 @@
-// Host tools for a League club (Nouveau for clubs): identity, book of the month, events, quizzes,
-// members' progress and Open League visibility. Opened with the host link (#host=<code>) or the host code.
+// Host tools for a League club (Nouveau for clubs): a three-step setup, book of the month, events, quizzes,
+// members' progress, the club's look and Open League visibility. Opened with the host link (#host=<code>) or the host code.
 import { useEffect, useState } from 'preact/hooks';
 import { ACCENTS, BankSet, HostView, fetchQuizBank, forgetHost, getHostCode, hostAction, logoDataUrl, signInHost } from '../lib/clubspace';
 import { ClubHeader } from '../components-clubspace';
-import { Progress, Toast, pct } from '../components';
+import { ConfirmSheet, Progress, Toast, pct } from '../components';
 import { formatDate, todayIso } from '../lib/catalogue';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
 import { trackEvent } from '../lib/track';
+import { getSettings, saveSettings } from '../lib/db';
 
 type Q = { q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string };
+type Ev = { date: string; time: string; title: string; venue: string; details: string; link: string };
 const blankQ = (): Q => ({ q: '', a: '', b: '', c: '', d: '', answer: 'A', explanation: '' });
-const blankEvent = { date: '', time: '', title: '', venue: '', details: '', link: '' };
+const blankEvent: Ev = { date: '', time: '', title: '', venue: '', details: '', link: '' };
+
+/** Warns before leaving the page with unsaved changes (closing the tab or reloading). */
+function useUnsaved(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h);
+    return () => window.removeEventListener('beforeunload', h);
+  }, [dirty]);
+}
+
+async function markOnboarded() { const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true }); }
 
 export function Host({ initial }: { initial?: string }) {
   const [view, setView] = useState<HostView | null | undefined>(undefined);
@@ -25,7 +39,8 @@ export function Host({ initial }: { initial?: string }) {
       if (!c) { setView(null); return; }
       const v = await signInHost(c).catch(() => null);
       setView(v);
-      if (!v && initial) setToast("That host code didn't work. Check it, or ask Nouveau for a new one.");
+      if (v) await markOnboarded();
+      else if (initial) setToast("That host code didn't work. Check it, or ask Nouveau for a new one.");
     })();
   }, []);
 
@@ -33,7 +48,7 @@ export function Host({ initial }: { initial?: string }) {
     e.preventDefault(); setBusy(true);
     const v = await signInHost(code).catch(() => null);
     setBusy(false);
-    if (v) { setView(v); trackEvent('host_signed_in', v.club.name); } else setToast("That host code didn't work. It's the 12-character code in your approval email.");
+    if (v) { setView(v); await markOnboarded(); trackEvent('host_signed_in', v.club.name); } else setToast("That host code didn't work. It's the 12-character code in your host email.");
   }
 
   async function act(body: Record<string, unknown>, ok: string) {
@@ -47,14 +62,14 @@ export function Host({ initial }: { initial?: string }) {
     return false;
   }
 
-  const back = <button class="row small" style={{ gap: 4, marginBottom: 24 }} onClick={() => go('/settings')}><span style={{ width: 18, height: 18, display: 'inline-flex' }}><IconBack /></span> Settings</button>;
+  const back = <button class="row small" style={{ gap: 4, marginBottom: 24, minHeight: 44 }} onClick={() => go('/club')}><span style={{ width: 18, height: 18, display: 'inline-flex' }}><IconBack /></span> Club</button>;
 
   if (view === undefined) return <div class="page">{back}<p class="text">Opening host tools…</p></div>;
   if (view === null) return (
     <div class="page">
       {back}
       <h1 class="h1">Run your club</h1>
-      <p class="text" style={{ marginTop: 8 }}>Host tools are for League club hosts. Enter the host code from your club's approval email.</p>
+      <p class="text" style={{ marginTop: 8 }}>Host tools are for League club hosts. Enter the host code from your club's host email.</p>
       <form onSubmit={signIn} class="card" style={{ marginTop: 24 }}>
         <div class="field" style={{ marginTop: 0 }}><label for="hc">Host code</label>
           <input id="hc" class="input host-code" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase())} maxLength={14} autoComplete="off" autoCapitalize="characters" spellcheck={false} placeholder="12 characters" /></div>
@@ -69,21 +84,22 @@ export function Host({ initial }: { initial?: string }) {
       {back}
       <p class="eyebrow">Host tools</p>
       <ClubHeader club={{ ...view.club, joined: view.members.length }} />
-      <ShareRow view={view} setToast={setToast} />
-      <Identity view={view} busy={busy} act={act} />
+      <Setup view={view} setToast={setToast} />
       <BookForm view={view} busy={busy} act={act} />
       <Events view={view} busy={busy} act={act} />
       <Quizzes view={view} busy={busy} act={act} />
-      <Members view={view} />
+      <Members view={view} busy={busy} act={act} />
+      <Identity view={view} busy={busy} act={act} />
       <section class="section">
         <p class="eyebrow">Open League</p>
-        <div class="card row" style={{ justifyContent: 'space-between' }}>
-          <div><p class="h3">{view.club.visible ? 'Showing in the Open League' : 'Hidden from the Open League'}</p><p class="small" style={{ marginTop: 2 }}>Ranks clubs by the last 28 days of reading, quizzes and events.</p></div>
-          <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => act({ type: 'clubsave', fields: { visible: !view.club.visible } }, view.club.visible ? 'Hidden from the Open League' : 'Showing in the Open League')}>{view.club.visible ? 'Hide' : 'Show'}</button>
-        </div>
+        <label class="card row" style={{ justifyContent: 'space-between', cursor: 'pointer' }}>
+          <span><span class="h3" style={{ display: 'block' }}>Show my club in the Open League</span><span class="small">Ranks clubs by the last 28 days of reading, quizzes and events.</span></span>
+          <input type="checkbox" role="switch" checked={view.club.visible} disabled={busy} style={{ width: 24, height: 24, flex: 'none', accentColor: '#E07A2E' }}
+            onChange={(e) => act({ type: 'clubsave', fields: { visible: (e.target as HTMLInputElement).checked } }, (e.target as HTMLInputElement).checked ? 'Showing in the Open League' : 'Hidden from the Open League')} />
+        </label>
       </section>
       <section class="section">
-        <button class="link" onClick={async () => { await forgetHost(); go('/settings'); }}>Sign out of host tools on this device</button>
+        <button class="link" style={{ minHeight: 44 }} onClick={async () => { await forgetHost(); go('/settings'); }}>Sign out of host tools on this device</button>
       </section>
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
     </div>
@@ -92,40 +108,69 @@ export function Host({ initial }: { initial?: string }) {
 
 type Props = { view: HostView; busy: boolean; act: (b: Record<string, unknown>, ok: string) => Promise<boolean> };
 
-function ShareRow({ view, setToast }: { view: HostView; setToast: (t: string) => void }) {
+/** Three steps, in the order that works: a book first, then members, then something to do together. */
+function Setup({ view, setToast }: { view: HostView; setToast: (t: string) => void }) {
+  const steps = [
+    { done: !!view.book, label: 'Set your book of the month', target: 'host-book' },
+    { done: view.members.length > 0, label: "Share your members' link", target: 'host-share' },
+    { done: view.events.length > 0 || view.quizSets.length > 0, label: 'Add an event or a quiz', target: 'host-events' },
+  ];
   async function share() {
     const text = `Join ${view.club.name} on Nouveau: our book of the month, events and quizzes in one free app. Club code: ${view.club.code} (Library > League). Or open:`;
     try { if (navigator.share) { await navigator.share({ title: `${view.club.name} on Nouveau`, text, url: view.memberLink }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(`${text} ${view.memberLink}`); setToast('Members\' link copied'); } catch { setToast(view.memberLink); }
+    try { await navigator.clipboard.writeText(`${text} ${view.memberLink}`); setToast("Members' link copied"); } catch { setToast(view.memberLink); }
   }
+  async function copyCode() { try { await navigator.clipboard.writeText(view.club.code); setToast('Club code copied'); } catch { setToast(view.club.code); } }
+  const allDone = steps.every((s) => s.done);
   return (
-    <div class="actions" style={{ justifyContent: 'flex-start', marginTop: 14 }}>
-      <button class="btn btn-sm" onClick={share}>Share members' link</button>
-      <span class="small">Club code <b style={{ letterSpacing: 2 }}>{view.club.code}</b></span>
-    </div>
+    <section class="section" style={{ marginTop: 20 }}>
+      {!allDone && (
+        <div class="card">
+          <p class="h3">Get your club going</p>
+          <ol class="setup-steps">
+            {steps.map((s, i) => (
+              <li class={s.done ? 'done' : ''}><span class="setup-num" aria-hidden="true">{s.done ? '✓' : i + 1}</span>
+                <button class="setup-link" onClick={() => document.getElementById(s.target)?.scrollIntoView({ behavior: 'smooth' })}>{s.label}{s.done && <span class="visually-hidden"> (done)</span>}</button></li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <div id="host-share" class="card" style={{ marginTop: 12 }}>
+        <p class="small" style={{ margin: 0 }}>{view.book ? 'Members join with your link or club code.' : 'Set your book first, so members land on something to read.'}</p>
+        <div class="row" style={{ justifyContent: 'space-between', marginTop: 12, flexWrap: 'wrap', gap: 10 }}>
+          <button class="btn btn-sm" onClick={share}>Share members' link</button>
+          <button class="btn btn-sm btn-ghost" onClick={copyCode} aria-label={`Copy club code ${view.club.code}`}>Club code <b style={{ letterSpacing: 2, marginLeft: 6 }}>{view.club.code}</b></button>
+        </div>
+      </div>
+    </section>
   );
 }
 
 function Identity({ view, busy, act }: Props) {
+  const start = view.club.accent || ACCENTS[0].hex;
   const [tagline, setTagline] = useState(view.club.tagline);
-  const [accent, setAccent] = useState(view.club.accent || ACCENTS[0]);
+  const [accent, setAccent] = useState(start);
   const [logo, setLogo] = useState(view.club.logo);
-  const dirty = tagline !== view.club.tagline || accent !== (view.club.accent || ACCENTS[0]) || logo !== view.club.logo;
+  const dirty = tagline !== view.club.tagline || accent !== start || logo !== view.club.logo;
+  useUnsaved(dirty);
   return (
     <section class="section">
       <p class="eyebrow">Your club's look</p>
       <div class="card">
         <p class="small" style={{ margin: 0 }}>Your name, colour and logo lead your club page. Nouveau's mark stays alongside them.</p>
-        <div class="field"><label for="tg">Tagline</label><input id="tg" class="input" maxLength={90} value={tagline} placeholder="e.g. Lagos reads loud" onInput={(e) => setTagline((e.target as HTMLInputElement).value)} /></div>
-        <div class="field"><label>Club colour</label>
-          <div class="swatches">{ACCENTS.map((c) => <button type="button" class="swatch" aria-label={c} aria-pressed={accent === c} style={{ background: c }} onClick={() => setAccent(c)} />)}</div></div>
+        <div class="field"><label for="tg">Tagline</label><input id="tg" class="input" maxLength={90} value={tagline} placeholder="e.g. Reading together since 2019" onInput={(e) => setTagline((e.target as HTMLInputElement).value)} /></div>
+        <div class="field"><label id="clr">Club colour</label>
+          <div class="swatches" role="radiogroup" aria-labelledby="clr">{ACCENTS.map((c) => <button type="button" role="radio" class="swatch" aria-label={c.name} title={c.name} aria-checked={accent === c.hex} aria-pressed={accent === c.hex} style={{ background: c.hex }} onClick={() => setAccent(c.hex)} />)}</div></div>
         <div class="field"><label>Logo</label>
-          <div class="row" style={{ gap: 12 }}>
+          <div class="row" style={{ gap: 12, flexWrap: 'wrap' }}>
             {logo ? <img class="club-mark" src={logo} alt="" width={48} height={48} style={{ width: 48, height: 48 }} /> : <span class="small">No logo yet: your initials show instead.</span>}
             <label class="btn btn-sm btn-ghost" style={{ cursor: 'pointer' }}>{logo ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) setLogo(await logoDataUrl(f)); }} /></label>
-            {logo && <button type="button" class="link" onClick={() => setLogo('')}>Remove</button>}
+            {logo && <button type="button" class="btn btn-sm btn-ghost" onClick={() => setLogo('')}>Remove</button>}
           </div></div>
-        <div class="actions" style={{ justifyContent: 'flex-start' }}><button class="btn btn-sm" disabled={busy || !dirty} onClick={() => act({ type: 'clubsave', fields: { tagline, accent, logo } }, 'Club look saved')}>Save look</button></div>
+        <div class="actions" style={{ justifyContent: 'flex-start', alignItems: 'center' }}>
+          <button class="btn btn-sm" disabled={busy || !dirty} onClick={() => act({ type: 'clubsave', fields: { tagline, accent, logo } }, 'Club look saved')}>Save look</button>
+          {dirty && <span class="small">Unsaved changes</span>}
+        </div>
       </div>
     </section>
   );
@@ -133,56 +178,77 @@ function Identity({ view, busy, act }: Props) {
 
 function BookForm({ view, busy, act }: Props) {
   const b = view.book;
-  const [f, setF] = useState({ bookTitle: b?.title ?? '', bookAuthor: b?.author ?? '', bookCover: b?.cover ?? '', bookStarts: b?.starts ?? '', bookEnds: b?.ends ?? '' });
+  const init = { bookTitle: b?.title ?? '', bookAuthor: b?.author ?? '', bookCover: b?.cover ?? '', bookStarts: b?.starts ?? '', bookEnds: b?.ends ?? '' };
+  const [f, setF] = useState(init);
+  const [mode, setMode] = useState<'edit' | 'new'>(b ? 'edit' : 'new');
+  useEffect(() => { setF(init); setMode(view.book ? 'edit' : 'new'); }, [view.book?.id, view.book?.title]);
+  const dirty = JSON.stringify(f) !== JSON.stringify(init);
+  useUnsaved(dirty);
   const up = (k: keyof typeof f) => (e: Event) => setF({ ...f, [k]: (e.target as HTMLInputElement).value });
+  const datesBad = !!(f.bookStarts && f.bookEnds && f.bookEnds < f.bookStarts);
   return (
-    <section class="section">
-      <p class="eyebrow">Book of the month</p>
+    <section id="host-book" class="section">
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Book of the month</p>
+        {b && mode === 'edit' && <button class="btn btn-sm btn-ghost" onClick={() => { setMode('new'); setF({ bookTitle: '', bookAuthor: '', bookCover: '', bookStarts: '', bookEnds: '' }); }}>Start a new book</button>}
+        {b && mode === 'new' && <button class="btn btn-sm btn-ghost" onClick={() => { setMode('edit'); setF(init); }}>Cancel</button>}
+      </div>
       <div class="card">
-        <p class="small" style={{ margin: 0 }}>Set the details only. Members add their own copy (ebook, audiobook or print), so no book files are shared.</p>
+        <p class="small" style={{ margin: 0 }}>{mode === 'new' && b ? 'A new book starts a new month: fresh progress, quizzes and leaderboard.' : 'Set the details only. Members add their own copy (ebook, audiobook or print), so no book files are shared.'}</p>
         <div class="field"><label for="bt">Title</label><input id="bt" class="input" maxLength={120} value={f.bookTitle} onInput={up('bookTitle')} /></div>
         <div class="field"><label for="ba">Author</label><input id="ba" class="input" maxLength={80} value={f.bookAuthor} onInput={up('bookAuthor')} /></div>
         <div class="row" style={{ gap: 12 }}>
           <div class="field" style={{ flex: 1 }}><label for="bs">Starts</label><input id="bs" type="date" class="input" value={f.bookStarts} onInput={up('bookStarts')} /></div>
-          <div class="field" style={{ flex: 1 }}><label for="be">Ends</label><input id="be" type="date" class="input" value={f.bookEnds} onInput={up('bookEnds')} /></div>
+          <div class="field" style={{ flex: 1 }}><label for="be">Ends</label><input id="be" type="date" class="input" min={f.bookStarts || undefined} value={f.bookEnds} onInput={up('bookEnds')} /></div>
         </div>
+        {datesBad && <p class="small" style={{ color: '#B4441A', marginTop: 8 }}>The end date is before the start date.</p>}
         <div class="field"><label for="bc">Cover image link (optional)</label><input id="bc" class="input" inputMode="url" placeholder="https://" value={f.bookCover} onInput={up('bookCover')} /></div>
-        {b && f.bookTitle.trim().toLowerCase() !== b.title.toLowerCase() && <p class="small" style={{ marginTop: 12 }}>Changing the book starts a fresh month: progress, quizzes and the leaderboard follow the new title.</p>}
-        <div class="actions" style={{ justifyContent: 'flex-start' }}><button class="btn btn-sm" disabled={busy || !f.bookTitle.trim()} onClick={() => act({ type: 'clubsave', fields: f }, 'Book of the month saved')}>Save book</button></div>
+        {mode === 'edit' && b && <p class="small" style={{ marginTop: 12 }}>Fixing a typo here keeps this month's progress, quizzes and scores.</p>}
+        <div class="actions" style={{ justifyContent: 'flex-start', alignItems: 'center' }}>
+          <button class="btn btn-sm" disabled={busy || !f.bookTitle.trim() || datesBad || (!dirty && mode === 'edit')} onClick={() => act({ type: 'clubsave', fields: { ...f, newBook: mode === 'new' } }, mode === 'new' && b ? 'New book of the month set' : 'Book of the month saved')}>{mode === 'new' && b ? 'Start this book' : 'Save book'}</button>
+          {dirty && <span class="small">Unsaved changes</span>}
+        </div>
       </div>
     </section>
   );
 }
 
 function Events({ view, busy, act }: Props) {
-  const [ev, setEv] = useState({ ...blankEvent });
-  const [open, setOpen] = useState(false);
+  const [ev, setEv] = useState<Ev>({ ...blankEvent });
+  const [editing, setEditing] = useState<string | null>(null);   // event id, or 'new'
   const today = todayIso();
-  const up = (k: keyof typeof ev) => (e: Event) => setEv({ ...ev, [k]: (e.target as HTMLInputElement).value });
+  useUnsaved(!!editing && (ev.title !== '' || ev.date !== ''));
+  const up = (k: keyof Ev) => (e: Event) => setEv({ ...ev, [k]: (e.target as HTMLInputElement).value });
+  const close = () => { setEditing(null); setEv({ ...blankEvent }); };
   return (
-    <section class="section">
-      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Events</p>{!open && <button class="link" onClick={() => setOpen(true)}>Add an event</button>}</div>
+    <section id="host-events" class="section">
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Events</p>{!editing && <button class="btn btn-sm btn-ghost" onClick={() => setEditing('new')}>Add an event</button>}</div>
       {view.events.length ? <div>{view.events.map((e) => (
         <div class={`session ${e.date < today ? 'past' : ''}`}>
           <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
           <span class="tag">{formatDate(e.date)}</span>
           <span class="when">{[e.time, e.venue].filter(Boolean).join(' · ')}</span>
-          <span class="acts"><button class="link small" disabled={busy} onClick={() => act({ type: 'clubevent', op: 'delete', id: e.id }, 'Event removed')}>Remove</button></span>
+          {e.date >= today && <span class="acts">
+            <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => { setEditing(e.id); setEv({ date: e.date, time: e.time, title: e.title, venue: e.venue, details: e.details, link: e.link }); }}>Edit</button>
+            <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => act({ type: 'clubevent', op: 'delete', id: e.id }, 'Event removed')}>Remove</button>
+          </span>}
         </div>
-      ))}</div> : !open && <div class="card"><p class="text">No events yet. Meets, read-alongs and socials you add here show on your members' Club tab and count in the Open League.</p></div>}
-      {open && (
+      ))}</div> : !editing && <div class="card"><p class="text">No events yet. Meets, read-alongs and socials you add here show on your members' Club tab. Events added ahead of the day earn Open League points.</p></div>}
+      {editing && (
         <div class="card" style={{ marginTop: 12 }}>
           <div class="field" style={{ marginTop: 0 }}><label for="et">Title</label><input id="et" class="input" maxLength={80} value={ev.title} placeholder="e.g. December meet" onInput={up('title')} /></div>
           <div class="row" style={{ gap: 12 }}>
-            <div class="field" style={{ flex: 1 }}><label for="ed">Date</label><input id="ed" type="date" class="input" value={ev.date} onInput={up('date')} /></div>
+            <div class="field" style={{ flex: 1 }}><label for="ed">Date</label><input id="ed" type="date" class="input" min={today} value={ev.date} onInput={up('date')} /></div>
             <div class="field" style={{ flex: 1 }}><label for="eh">Time</label><input id="eh" class="input" maxLength={30} value={ev.time} placeholder="4 PM WAT" onInput={up('time')} /></div>
           </div>
-          <div class="field"><label for="ev">Venue or platform</label><input id="ev" class="input" maxLength={120} value={ev.venue} onInput={up('venue')} /></div>
+          <div class="field"><label for="ev">Venue or platform (members only)</label><input id="ev" class="input" maxLength={120} value={ev.venue} onInput={up('venue')} /></div>
           <div class="field"><label for="ex">Details (optional)</label><input id="ex" class="input" maxLength={500} value={ev.details} onInput={up('details')} /></div>
           <div class="field"><label for="el">Link (optional)</label><input id="el" class="input" inputMode="url" placeholder="https://" value={ev.link} onInput={up('link')} /></div>
           <div class="actions" style={{ justifyContent: 'flex-start' }}>
-            <button class="btn btn-sm" disabled={busy || !ev.title.trim() || !ev.date} onClick={async () => { if (await act({ type: 'clubevent', event: ev }, 'Event added')) { setEv({ ...blankEvent }); setOpen(false); } }}>Add event</button>
-            <button class="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
+            <button class="btn btn-sm" disabled={busy || !ev.title.trim() || !ev.date} onClick={async () => {
+              const ok = editing === 'new' ? await act({ type: 'clubevent', event: ev }, 'Event added') : await act({ type: 'clubevent', op: 'update', id: editing, event: ev }, 'Event updated');
+              if (ok) close();
+            }}>{editing === 'new' ? 'Add event' : 'Save event'}</button>
+            <button class="btn btn-sm btn-ghost" onClick={close}>Cancel</button>
           </div>
         </div>
       )}
@@ -192,35 +258,49 @@ function Events({ view, busy, act }: Props) {
 
 function Quizzes({ view, busy, act }: Props) {
   const [bank, setBank] = useState<BankSet[] | null>(null);
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState<string | null>(null);   // 'new' or the set name being edited
+  const [preview, setPreview] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [unlock, setUnlock] = useState('25');
   const [shared, setShared] = useState(true);
   const [qs, setQs] = useState<Q[]>([blankQ()]);
   const book = view.book;
-  useEffect(() => { if (book) fetchQuizBank(book.title).then(setBank); }, [book?.title, view.quizSets.length]);
+  useEffect(() => { if (book) fetchQuizBank(book.title).then(setBank); }, [book?.id, view.quizSets.length]);
+  useUnsaved(!!writing && qs.some((q) => q.q.trim()));
   if (!book) return <section class="section"><p class="eyebrow">Quizzes</p><div class="card"><p class="text">Set your book of the month first. Quizzes belong to a book.</p></div></section>;
   const mineNames = new Set(view.quizSets.map((s) => s.set));
   const others = (bank ?? []).filter((s) => !s.id.startsWith(view.club.code + '|') && !mineNames.has(s.set));
   const setQ = (i: number, k: keyof Q, v: string) => setQs(qs.map((q, j) => j === i ? { ...q, [k]: v } : q));
   const valid = name.trim() && qs.every((q) => q.q.trim() && q.a.trim() && q.b.trim() && (q[q.answer.toLowerCase() as 'a'] || '').trim());
+  const startEdit = (s: HostView['quizSets'][number]) => {
+    setWriting(s.set); setName(s.set); setUnlock(s.unlock); setShared(s.shared);
+    setQs(s.items.map((it) => ({ q: it.q, a: it.a, b: it.b, c: it.c, d: it.d, answer: it.answer || 'A', explanation: it.explanation })));
+  };
+  const close = () => { setWriting(null); setName(''); setQs([blankQ()]); setUnlock('25'); setShared(true); };
 
   return (
     <section class="section">
-      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Quizzes</p>{!writing && <button class="link" onClick={() => setWriting(true)}>Write a set</button>}</div>
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Quizzes</p>{!writing && <button class="btn btn-sm btn-ghost" onClick={() => setWriting('new')}>Write a set</button>}</div>
       {view.quizSets.length ? <div class="quiz-list">{view.quizSets.map((s) => (
-        <div class="card quiz-card">
-          <div style={{ flex: 1, minWidth: 0 }}><p class="h3">{s.set}</p><p class="small" style={{ marginTop: 2 }}>{s.questions} question{s.questions === 1 ? "" : "s"} · unlocks at {s.unlock}%{s.from ? ' · from the shared bank' : s.shared ? ' · shared with other clubs' : ''}</p></div>
-          <button class="link small" disabled={busy} onClick={() => act({ type: 'clubquiz', op: 'delete', set: s.set }, 'Quiz set removed')}>Remove</button>
+        <div class="card">
+          <p class="h3">{s.set}</p><p class="small" style={{ marginTop: 2 }}>{s.questions} question{s.questions === 1 ? '' : 's'} · unlocks at {s.unlock}%{s.from ? ' · from the shared bank' : s.shared ? ' · shared with other clubs' : ''}</p>
+          <div class="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            <button class="btn btn-sm btn-ghost" onClick={() => setPreview(preview === s.set ? null : s.set)} aria-expanded={preview === s.set}>{preview === s.set ? 'Hide preview' : 'Preview'}</button>
+            {!s.from && <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => startEdit(s)}>Edit</button>}
+            <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => act({ type: 'clubquiz', op: 'delete', set: s.set }, 'Quiz set removed')}>Remove</button>
+          </div>
+          {preview === s.set && <ol class="q-preview">{s.items.map((it) => (
+            <li><p style={{ margin: '0 0 6px' }}>{it.q}</p>{(['a', 'b', 'c', 'd'] as const).filter((k) => it[k]).map((k) => <p class={`small ${it.answer.toLowerCase() === k ? 'q-right' : ''}`} style={{ margin: '2px 0' }}>{k.toUpperCase()}. {it[k]}{it.answer.toLowerCase() === k ? ' ✓' : ''}</p>)}</li>
+          ))}</ol>}
         </div>
       ))}</div> : <div class="card"><p class="text">No quizzes for {book.title} yet. Use a ready-made set or write your own. Quizzes unlock as members read, so they never spoil the book.</p></div>}
 
-      {others.length > 0 && (
+      {others.length > 0 && !writing && (
         <div style={{ marginTop: 16 }}>
           <p class="small" style={{ marginBottom: 8 }}>Ready-made sets for {book.title}</p>
           <div class="quiz-list">{others.map((s) => (
             <div class="card quiz-card">
-              <div style={{ flex: 1, minWidth: 0 }}><p class="h3">{s.set}</p><p class="small" style={{ marginTop: 2 }}>{s.questions} question{s.questions === 1 ? "" : "s"} · by {s.by} · unlocks at {s.unlock}%</p></div>
+              <div style={{ flex: 1, minWidth: 0 }}><p class="h3">{s.set}</p><p class="small" style={{ marginTop: 2 }}>{s.questions} question{s.questions === 1 ? '' : 's'} · by {s.by} · unlocks at {s.unlock}%</p></div>
               <button class="btn btn-sm" disabled={busy} onClick={() => act({ type: 'clubquiz', op: 'use', id: s.id }, `${s.set} added`)}>Use</button>
             </div>
           ))}</div>
@@ -230,28 +310,29 @@ function Quizzes({ view, busy, act }: Props) {
       {writing && (
         <div class="card" style={{ marginTop: 16 }}>
           <div class="row" style={{ gap: 12 }}>
-            <div class="field" style={{ flex: 2, marginTop: 0 }}><label for="qn">Set name</label><input id="qn" class="input" maxLength={60} value={name} placeholder="e.g. Chapters 1 to 5" onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
+            <div class="field" style={{ flex: 2, marginTop: 0 }}><label for="qn">Set name</label><input id="qn" class="input" maxLength={60} value={name} disabled={writing !== 'new'} placeholder="e.g. Chapters 1 to 5" onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
             <div class="field" style={{ flex: 1, marginTop: 0 }}><label for="qu">Unlocks at %</label><input id="qu" class="input" type="number" min={0} max={100} value={unlock} onInput={(e) => setUnlock((e.target as HTMLInputElement).value)} /></div>
           </div>
           {qs.map((q, i) => (
             <div class="q-edit">
-              <div class="row" style={{ justifyContent: 'space-between' }}><p class="small" style={{ margin: 0 }}>Question {i + 1}</p>{qs.length > 1 && <button class="link small" onClick={() => setQs(qs.filter((_, j) => j !== i))}>Remove</button>}</div>
-              <input class="input" maxLength={300} value={q.q} placeholder="Question" onInput={(e) => setQ(i, 'q', (e.target as HTMLInputElement).value)} />
+              <div class="row" style={{ justifyContent: 'space-between' }}><p class="small" style={{ margin: 0 }}>Question {i + 1}</p>{qs.length > 1 && <button class="btn btn-sm btn-ghost" onClick={() => setQs(qs.filter((_, j) => j !== i))}>Remove</button>}</div>
+              <input class="input" maxLength={300} value={q.q} placeholder="Question" aria-label={`Question ${i + 1}`} onInput={(e) => setQ(i, 'q', (e.target as HTMLInputElement).value)} />
               {(['a', 'b', 'c', 'd'] as const).map((k) => (
                 <label class="q-opt"><input type="radio" name={`ans${i}`} checked={q.answer === k.toUpperCase()} onChange={() => setQ(i, 'answer', k.toUpperCase())} aria-label={`Option ${k.toUpperCase()} is correct`} />
-                  <input class="input" maxLength={150} value={q[k]} placeholder={`Option ${k.toUpperCase()}${k > 'b' ? ' (optional)' : ''}`} onInput={(e) => setQ(i, k, (e.target as HTMLInputElement).value)} /></label>
+                  <input class="input" maxLength={150} value={q[k]} placeholder={`Option ${k.toUpperCase()}${k > 'b' ? ' (optional)' : ''}`} aria-label={`Option ${k.toUpperCase()}`} onInput={(e) => setQ(i, k, (e.target as HTMLInputElement).value)} /></label>
               ))}
-              <input class="input" maxLength={300} value={q.explanation} placeholder="Why it's right (optional)" onInput={(e) => setQ(i, 'explanation', (e.target as HTMLInputElement).value)} />
+              <input class="input" maxLength={300} value={q.explanation} placeholder="Why it's right (optional)" aria-label="Explanation" onInput={(e) => setQ(i, 'explanation', (e.target as HTMLInputElement).value)} />
             </div>
           ))}
           <p class="small" style={{ marginTop: 8 }}>Tick the circle beside the correct option.</p>
-          {qs.length < 15 && <button class="link" style={{ marginTop: 8 }} onClick={() => setQs([...qs, blankQ()])}>Add a question</button>}
-          <label class="row small" style={{ gap: 8, marginTop: 16 }}><input type="checkbox" checked={shared} onChange={(e) => setShared((e.target as HTMLInputElement).checked)} /> Share this set with other clubs reading {book.title}</label>
+          {qs.length < 15 && <button class="btn btn-sm btn-ghost" style={{ marginTop: 8 }} onClick={() => setQs([...qs, blankQ()])}>Add a question</button>}
+          <label class="row small" style={{ gap: 8, marginTop: 16, minHeight: 44 }}><input type="checkbox" checked={shared} style={{ width: 20, height: 20 }} onChange={(e) => setShared((e.target as HTMLInputElement).checked)} /> Share this set with other clubs reading {book.title}</label>
           <div class="actions" style={{ justifyContent: 'flex-start' }}>
             <button class="btn btn-sm" disabled={busy || !valid} onClick={async () => {
-              if (await act({ type: 'clubquiz', set: name, unlock: Number(unlock) || 0, shared, questions: qs }, 'Quiz set added')) { setWriting(false); setName(''); setQs([blankQ()]); }
-            }}>Save set</button>
-            <button class="btn btn-sm btn-ghost" onClick={() => setWriting(false)}>Cancel</button>
+              const body = { type: 'clubquiz', set: name, unlock: Number(unlock) || 0, shared, questions: qs, ...(writing !== 'new' ? { op: 'update' } : {}) };
+              if (await act(body, writing === 'new' ? 'Quiz set added' : 'Quiz set updated')) close();
+            }}>{writing === 'new' ? 'Save set' : 'Save changes'}</button>
+            <button class="btn btn-sm btn-ghost" onClick={close}>Cancel</button>
           </div>
         </div>
       )}
@@ -259,18 +340,26 @@ function Quizzes({ view, busy, act }: Props) {
   );
 }
 
-function Members({ view }: { view: HostView }) {
+function Members({ view, busy, act }: Props) {
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const list = [...view.members].sort((a, b) => (b.progress ?? -1) - (a.progress ?? -1));
+  const dupes = new Set(list.map((m) => m.name).filter((n, i, all) => all.indexOf(n) !== i));
   return (
     <section class="section">
       <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Members</p><span class="small">{view.members.length} on the app</span></div>
       {list.length ? <div class="card" style={{ padding: '4px 20px' }}>{list.map((m) => (
         <div class="member-row">
-          <span class="h3" style={{ fontWeight: 400 }}>{m.name}</span>
-          {view.book ? (m.progress === null ? <span class="small">Not started</span> : <span class="member-prog"><Progress value={m.progress} /><span class="small">{pct(m.progress)}</span></span>) : null}
+          <span style={{ minWidth: 0 }}><span class="h3" style={{ fontWeight: 400, display: 'block' }}>{m.name}</span>
+            {dupes.has(m.name) && m.joined ? <span class="small">Joined {formatDate(new Date(m.joined).toISOString().slice(0, 10))}</span> : null}</span>
+          <span class="row" style={{ gap: 8, flex: 'none' }}>
+            {view.book ? (m.progress === null ? <span class="small">Not started</span> : <span class="member-prog"><Progress value={m.progress} /><span class="small">{pct(m.progress)}</span></span>) : null}
+            <button class="btn btn-sm btn-ghost" aria-label={`Remove ${m.name}`} disabled={busy} onClick={() => setRemoving({ id: m.id, name: m.name })}>×</button>
+          </span>
         </div>
       ))}</div> : <div class="card"><p class="text">No members yet. Share your members' link in your club's group chat.</p></div>}
-      {view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app.</p>}
+      {view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app in 10% steps.</p>}
+      {removing && <ConfirmSheet title={`Remove ${removing.name}?`} text="They leave your club's page and leaderboard. If they still have your link they can join again; reply to your host email if you need a new link." action="Remove"
+        onClose={() => setRemoving(null)} onConfirm={async () => { const r = removing; setRemoving(null); await act({ type: 'clubmember', op: 'remove', id: r.id }, `${r.name} removed`); }} />}
     </section>
   );
 }

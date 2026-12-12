@@ -8,7 +8,7 @@ const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
 import { OpenLeagueTable } from '../components-clubspace';
-import { CLUBS_ON } from '../lib/clubspace';
+import { useClubsOn } from '../lib/clubspace';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -24,6 +24,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<'reading' | 'finished' | 'all'>('reading');
   const { catalogue, league } = useCatalogue();
+  const clubsOn = useClubsOn();
+  const cupStarted = league.some((c) => c.points > 0);
   const active = TABS.some((t) => t.id === tab) ? tab : 'nouveau';
 
   return (
@@ -61,10 +63,10 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
-        {active === 'league' && CLUBS_ON && <OpenLeagueTable myName={myClub?.name} />}
-        {active === 'league' && (league.length ? (
+        {active === 'league' && clubsOn && <OpenLeagueTable myName={myClub?.name} />}
+        {active === 'league' && (league.length && (!clubsOn || cupStarted) ? (
           <>
-            <p class="eyebrow">{CLUBS_ON ? "Founders' Cup" : 'League table'}</p>
+            <p class="eyebrow">{clubsOn ? "Founders' Cup" : 'League table'}</p>
             <ol class="league-list">
               {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
                 <li class={myClub && myClub.name.toLowerCase() === c.club.toLowerCase() ? 'lg-mine' : undefined}>
@@ -78,8 +80,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           </>
         ) : (
           <div class="empty">
-            <p class="h3">The League is forming</p>
-            <p class="text">Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved.</p>
+            <p class="h3">{clubsOn ? "The Founders' Cup is coming" : 'The League is forming'}</p>
+            <p class="text">{clubsOn ? `${league.length ? league.length + ' clubs are in so far. ' : ''}Founding clubs read a shared book each round and score points every week. It starts once six clubs are in.` : "Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved."}</p>
             {LEAGUE_SIGNUP_LIVE ? <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a> : <span class="tag tag-muted">League sign-up opens soon</span>}
           </div>
         ))}

@@ -9,11 +9,12 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
-import { CLUBS_ON, useHostCode } from '../lib/clubspace';
+import { useClubsOn, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
   const host = useHostCode();
+  const clubsOn = useClubsOn();
   const [s, setS] = useState<S | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [toast, setToast] = useState('');
@@ -68,15 +69,6 @@ export function Settings() {
 
       {member && !member.sample && !STAGING && <section class="section"><p class="eyebrow">Your devices</p><DevicesCard /></section>}
 
-      {CLUBS_ON && (
-        <section class="section">
-          <p class="eyebrow">Run a club</p>
-          <div class="card row" style={{ justifyContent: 'space-between' }}>
-            <div><p class="h3">{host ? 'Host tools' : 'Are you a club host?'}</p><p class="small" style={{ marginTop: 2 }}>{host ? 'Your book of the month, events, quizzes and members.' : 'Use the host code from your League approval email.'}</p></div>
-            <a class="btn btn-sm" href="#/host">{host ? 'Open' : 'Enter code'}</a>
-          </div>
-        </section>
-      )}
 
       {club && (
         <section class="section">
@@ -119,6 +111,16 @@ export function Settings() {
             <span><span class="h3" style={{ display: 'block' }}>Share anonymous reading stats</span>
               <span class="small">Once a week: whether you read, how far you are in the book of the month (in quarters), quizzes taken and whether you're in a club. No names, emails or other books. Helps us show authors and partners that Nouveau readers finish books.</span></span>
           </label>
+        </section>
+      )}
+
+      {clubsOn && (host || club) && (
+        <section class="section">
+          <p class="eyebrow">Run a club</p>
+          <div class="card row" style={{ justifyContent: 'space-between' }}>
+            <div><p class="h3">{host ? 'Host tools' : 'Are you a club host?'}</p><p class="small" style={{ marginTop: 2 }}>{host ? 'Your book of the month, events, quizzes and members.' : 'Use the host code from your League approval email.'}</p></div>
+            <a class="btn btn-sm" style={{ whiteSpace: 'nowrap', flex: 'none' }} href="#/host">{host ? 'Open' : 'Enter code'}</a>
+          </div>
         </section>
       )}
 

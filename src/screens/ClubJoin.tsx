@@ -1,4 +1,5 @@
-import { CLUBS_ON } from '../lib/clubspace';
+import { onAccent, useClubsOn } from '../lib/clubspace';
+import { ClubMark } from '../components-clubspace';
 import { useEffect, useState } from 'preact/hooks';
 import { getSettings, saveSettings } from '../lib/db';
 import { ClubCard, fetchClub, getClub, joinClub, MyClub } from '../lib/leagueclub';
@@ -7,6 +8,7 @@ import { STAGING, testerName } from '../lib/track';
 
 /** Opened from a club's members' link: join the app as a member of that League club. */
 export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: string) => void }) {
+  const clubsOn = useClubsOn();
   const [card, setCard] = useState<ClubCard | null | undefined>(undefined);
   const [current, setCurrent] = useState<MyClub | undefined>();
   const [name, setName] = useState('');
@@ -63,13 +65,15 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
       )}
 
       {card && !same && (
-        <form style={{ marginTop: 32 }} onSubmit={join}>
-          <p class="eyebrow">Nouveau League</p>
-          <h1>Read with <span class="accent underline">{card.name}</span>.</h1>
+        <form style={{ marginTop: 32, ['--club' as string]: card.accent || '#28326F', ['--club-ink' as string]: onAccent(card.accent || '#28326F') }} onSubmit={join} class={clubsOn ? 'club-space' : ''}>
+          {clubsOn && (card.logo || card.accent) && <div style={{ marginBottom: 16 }}><ClubMark club={{ name: card.name, logo: card.logo || '', accent: card.accent || '' }} size={64} /></div>}
+          <p class="eyebrow">{clubsOn ? 'On Nouveau · League club' : 'Nouveau League'}</p>
+          <h1>Read with <span class="accent underline" style={clubsOn && card.accent ? { color: card.accent } : undefined}>{card.name}</span>.</h1>
+          {clubsOn && card.tagline && <p class="text" style={{ marginTop: 8 }}>{card.tagline}</p>}
           <p class="text" style={{ marginTop: 16, fontSize: 16 }}>
             {where}{card.joined ? ` · ${card.joined} already on the app` : ''}
           </p>
-          <p class="text" style={{ marginTop: 12 }}>{CLUBS_ON ? 'Your club\'s book of the month, events and quizzes, with reading tools and reminders, in one free app.' : 'The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.'}</p>
+          <p class="text" style={{ marginTop: 12 }}>{clubsOn ? 'Your club\'s book of the month, events and quizzes, with reading tools and reminders, in one free app.' : 'The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.'}</p>
           <div class="field" style={{ marginTop: 24 }}>
             <label for="club-name">Your first name</label>
             <input id="club-name" class="input" autoComplete="given-name" placeholder="First name" required value={name}
@@ -80,7 +84,7 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
             <button class="btn" type="submit" disabled={busy || !name.trim()}>{busy ? 'Joining…' : `Join ${card.name}`}</button>
             <button type="button" class="btn btn-ghost" onClick={() => onDone()}>Not now</button>
           </div>
-          <p class="small" style={{ marginTop: 16 }}>Your club sees how many members use the app. Your reading stays on your phone.</p>
+          <p class="small" style={{ marginTop: 16 }}>{clubsOn ? "Your host sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone." : 'Your club sees how many members use the app. Your reading stays on your phone.'}</p>
         </form>
       )}
       <img src="brand/nouveau-icon.svg" alt="" style={{ width: 22, marginTop: 56 }} />

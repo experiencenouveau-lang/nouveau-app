@@ -14,6 +14,8 @@ import { QUESTION_SECONDS, useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 import { useClub } from '../lib/leagueclub';
 import { ClubSpaceSection } from '../components-clubspace';
+import { useClubsOn } from '../lib/clubspace';
+import { MyClubCard } from '../components-myclub';
 import { SwapCard } from '../components-swap';
 
 export function Club() {
@@ -28,15 +30,28 @@ export function Club() {
   useEffect(() => { trackEvent('club_viewed'); }, []);
   const { sets, results } = useQuizzes(current?.id);
   const progress = mine?.progress ?? 0;
+  const clubsOn = useClubsOn();
+  const inClub = !!club && clubsOn;
+  const [showNouveau, setShowNouveau] = useState(false);
+  const nouveauOpen = !inClub || showNouveau;
 
   return (
     <div class="page">
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <h1 class="h1">Club</h1>
-      {club && <section class="section" style={{ marginTop: 0 }}><ClubSpaceSection club={club} /></section>}
-      {club && current && <p class="eyebrow" style={{ marginTop: 48 }}>Also on Nouveau: the main club</p>}
+      {inClub && <section class="section" style={{ marginTop: 0 }}><ClubSpaceSection club={club!} /></section>}
+      {club && !clubsOn && <section class="section" style={{ marginTop: 0 }}><MyClubCard club={club} /></section>}
+      {inClub && current && (
+        <section class="section">
+          <div class="card nv-collapse">
+            <div style={{ width: 44, flex: 'none' }}><Cover title={current.title} author={current.author} url={current.coverUrl} /></div>
+            <div style={{ minWidth: 0, flex: 1 }}><p class="small" style={{ margin: 0 }}>Also reading with Nouveau?</p><p class="h3" style={{ marginTop: 2 }}>{current.title}</p></div>
+            <button class="btn btn-sm btn-ghost" aria-expanded={showNouveau} onClick={() => setShowNouveau(!showNouveau)}>{showNouveau ? 'Hide' : 'Show'}</button>
+          </div>
+        </section>
+      )}
 
-      {current && (
+      {current && (!inClub || showNouveau) && (
         <>
           <a class="card section" href={`#/club/${current.id}`} style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
             <div style={{ width: 64, flex: 'none' }}><Cover title={current.title} author={current.author} url={current.coverUrl} /></div>
@@ -62,7 +77,7 @@ export function Club() {
         </>
       )}
 
-      {(() => {
+      {nouveauOpen && (() => {
         const today = todayIso();
         const upcoming = events.filter((e) => e.date >= today);
         const mineEv = upcoming.filter((e) => /^all$/i.test(e.chapter) || (chapter && e.chapter.toLowerCase().includes(chapter.city.toLowerCase())));
@@ -93,7 +108,7 @@ export function Club() {
         );
       })()}
 
-      {current && (
+      {current && nouveauOpen && (
         <section class="section">
           <p class="eyebrow">Leaderboard · {current.month}</p>
           <LeaderboardCard book={current.title} closes={closes} />
@@ -101,9 +116,9 @@ export function Club() {
         </section>
       )}
 
-      <SwapCard />
+      {nouveauOpen && <SwapCard />}
 
-      <section class="section">
+      {nouveauOpen && <section class="section">
         <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Quizzes</p>{sets.some((x) => x.status === 'draft') && <span class="small">Draft</span>}</div>
         {sets.length ? (
           <div class="quiz-list">
@@ -130,9 +145,9 @@ export function Club() {
           <p class="h3" style={{ marginTop: 10 }}>League trivia</p>
           <p class="text" style={{ marginTop: 6 }}>Timed rounds on the quarter's shared titles, for Nouveau and partner clubs.</p>
         </div>
-      </section>
+      </section>}
 
-      {member === null && (
+      {member === null && !inClub && (
         <section class="section">
           <p class="eyebrow">Membership</p>
           <div class="card">

@@ -154,6 +154,7 @@ let events: ClubEvent[] = [];
 let league: LeagueClub[] = [];
 let nextBook: RemoteContent['nextBook'] = null;
 let closesRemote = '';
+let clubsLive = false;
 const listeners = new Set<() => void>();
 function apply(r: RemoteContent | null | undefined) {
   catalogue = mergeRemote(bundled, r);
@@ -162,6 +163,7 @@ function apply(r: RemoteContent | null | undefined) {
   league = r?.league ?? [];
   nextBook = r?.nextBook ?? null;
   closesRemote = r?.leaderboardCloses ?? '';
+  clubsLive = !!r?.clubsLive;
   if (r?.quizzes?.length) {
     const idFor = (title: string) => catalogue.find((b) => b.title.toLowerCase() === title.trim().toLowerCase())?.id ?? slug(title);
     setRemoteQuizzes(parseSheetQuizzes(r.quizzes, idFor));
@@ -189,7 +191,7 @@ export function useCatalogue() {
   const [, tick] = useState(0);
   useEffect(() => { const l = () => tick((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
   const current = catalogue.find((c) => c.current);
-  return { catalogue, clubhouse, current, events, league, nextBook, closes: closesRemote || (current ? leaderboardCloses(current) : '') };
+  return { catalogue, clubhouse, current, events, league, nextBook, clubsLive, closes: closesRemote || (current ? leaderboardCloses(current) : '') };
 }
 
 export function nextSession(list = catalogue, today = todayIso()) {

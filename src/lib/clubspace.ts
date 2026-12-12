@@ -9,6 +9,7 @@ import { STAGING } from './track';
 import { deviceId, getClub } from './leagueclub';
 import { parseSheetQuizzes, QuizSet, setClubQuizzes } from './quiz';
 import type { Book } from './db';
+import { useCatalogue } from './catalogue';
 
 declare global { interface Window { CLUBS_API_URL?: string } }
 const store = createStore('nouveau-clubs', 'kv');
@@ -17,28 +18,36 @@ const api = () => window.CLUBS_API_URL || (STAGING ? '' : API_URL);
 
 /** Nouveau for clubs is switched on (this branch). Turning it off hides the Open League and host tools. */
 export const CLUBS_ON = true;
+/** Clubs show only when this build has them and the sheet has "Clubs live" = Yes (or a testing stand-in is set). */
+export function useClubsOn() { const { clubsLive } = useCatalogue(); return CLUBS_ON && (clubsLive || !!window.CLUBS_API_URL); }
 
 export const HOST_RE = /^[A-HJ-NP-Z2-9]{12}$/;
-export const ACCENTS = ['#28326F', '#E07A2E', '#44A8DE', '#1F8A70', '#B23A48', '#7A4EAB', '#C9962B', '#2B2B2B'];
+export const ACCENTS: { hex: string; name: string }[] = [
+  { hex: '#28326F', name: 'Navy' }, { hex: '#E07A2E', name: 'Orange' }, { hex: '#44A8DE', name: 'Sky' }, { hex: '#18735D', name: 'Green' },
+  { hex: '#B23A48', name: 'Red' }, { hex: '#7A4EAB', name: 'Purple' }, { hex: '#C9962B', name: 'Gold' }, { hex: '#2B2B2B', name: 'Charcoal' },
+];
 
 export interface ClubBrand { code: string; name: string; city: string; country: string; tagline: string; accent: string; logo: string; visible: boolean; joined?: number; points?: number }
-export interface ClubBook { title: string; author: string; cover: string; starts: string; ends: string }
-export interface ClubEventItem { id: string; date: string; time: string; title: string; venue: string; details: string; link: string }
+export interface ClubBook { id: string; title: string; author: string; cover: string; starts: string; ends: string }
+export interface ClubEventItem { id: string; date: string; time: string; title: string; venue: string; details: string; link: string; membersOnly?: boolean }
 export interface ClubRank { rank: number; name: string; score: number; total: number; sets: number; keyHash: string }
 interface QuizRow { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }
-export interface ClubSpace { ok: boolean; club: ClubBrand; book: ClubBook | null; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[] }
+export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[] }
 export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
-  quizSets: { set: string; unlock: string; questions: number; shared: boolean; from: string }[];
-  members: { name: string; joined: number; progress: number | null; updated: number | null }[] }
+  quizSets: { set: string; unlock: string; questions: number; shared: boolean; from: string; items: { q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string }[] }[];
+  members: { id: string; name: string; joined: number; progress: number | null; updated: number | null }[] }
 export interface OpenRow { rank: number; name: string; city: string; country: string; accent: string; logo: string; readers: number; quizzes: number; events: number; points: number; joined: number; nouveau?: boolean }
 export interface BankSet { id: string; set: string; by: string; questions: number; unlock: string }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-/** The library/quiz id for a club's book, so a member's copy, its progress and its quizzes line up. */
-export const clubBookId = (code: string, title: string) => `club:${code.toLowerCase()}:${slug(title)}`;
+/** The library/quiz id for a club's book of the month (its Book id, so a title typo fix keeps everything). */
+export const clubBookId = (code: string, bookId: string) => `club:${code.toLowerCase()}:${bookId}`;
 export const isClubQuiz = (id: string) => id.startsWith('club:');
+const clubTitles = new Map<string, string>();
+/** The sheet's book id inside a library/quiz id ("club:<code>:<book id>"). */
+export const sheetBookId = (id: string) => id.split(':')[2] ?? '';
 /** True when a library book (by title) is the club book behind this id, e.g. a copy added before joining. */
-export const matchesClubBook = (bookId: string, title: string) => bookId.startsWith('club:') && bookId.endsWith(':' + slug(title));
+export const matchesClubBook = (bookId: string, title: string) => { const t = clubTitles.get(bookId); return !!t && slug(t) === slug(title); };
 
 async function getJson(params: Record<string, string>) {
   const url = api(); if (!url) return { ok: false };
@@ -52,8 +61,9 @@ async function post(body: Record<string, unknown>) {
 }
 
 function quizSetsFor(space: ClubSpace): QuizSet[] {
-  if (!space.book) return [];
-  const id = clubBookId(space.club.code, space.book.title);
+  if (!space.book?.id) return [];
+  const id = clubBookId(space.club.code, space.book.id);
+  clubTitles.set(id, space.book.title);
   return parseSheetQuizzes(space.quizzes, () => id);
 }
 
@@ -67,7 +77,7 @@ export function useClubSpace(code?: string) {
     let live = true;
     const apply = (s: ClubSpace) => { if (!live) return; setSpace(s); setClubQuizzes(quizSetsFor(s)); };
     get<ClubSpace>(`space:${code}`, store).then((s) => s && apply(s));
-    getJson({ action: 'clubspace', code }).then((s) => { if (s?.ok) { apply(s); set(`space:${code}`, s, store); } }).catch(() => { /* offline: cached copy */ });
+    deviceId().then((device) => getJson({ action: 'clubspace', code, device })).then((s) => { if (s?.ok) { apply(s); set(`space:${code}`, s, store); } }).catch(() => { /* offline: cached copy */ });
     return () => { live = false; };
   }, [code]);
   return space;
@@ -81,20 +91,21 @@ export async function primeClubQuizzes() {
   if (s) setClubQuizzes(quizSetsFor(s));
 }
 
-/** Shares the member's progress on the club book with the host (once per whole-percent change). */
-export async function syncClubProgress(code: string, book: Book, name: string) {
-  const pct = Math.round(book.progress * 100), key = `sent:${book.catalogueId}`;
-  if ((await get<number>(key, store)) === pct) return;
+/** Shares the member's progress on the club book with the host, in 10% steps (light on the sheet and on data). */
+export async function syncClubProgress(code: string, bookId: string, book: Book, name: string) {
+  const step = Math.floor(book.progress * 10), key = `sent:${code}:${bookId}`;
+  if ((await get<number>(key, store)) === step) return;
   try {
-    const r = await post({ type: 'clubprogress', code, device: await deviceId(), name: name.slice(0, 40), book: book.title, progress: book.progress });
-    if (r?.ok) await set(key, pct, store);
+    const r = await post({ type: 'clubprogress', code, device: await deviceId(), name: name.slice(0, 40), bookId, progress: step / 10 });
+    if (r?.ok) await set(key, step, store);
   } catch { /* try again next time */ }
 }
 
 export async function submitClubScore(quiz: QuizSet, bookTitle: string, score: number, total: number, name: string) {
   const c = await getClub();
   if (!c) return { ok: false };
-  return post({ type: 'clubscore', code: c.code, device: await deviceId(), name: name.slice(0, 40), book: bookTitle, set: quiz.title, score, total });
+  void bookTitle;
+  return post({ type: 'clubscore', code: c.code, device: await deviceId(), name: name.slice(0, 40), bookId: sheetBookId(quiz.bookId), set: quiz.title, score, total });
 }
 
 /* ---------- Open League and the shared quiz bank ---------- */
@@ -163,6 +174,8 @@ export async function logoDataUrl(file: File): Promise<string> {
 
 /** Readable text colour on a club's accent. */
 export function onAccent(hex: string) {
-  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#1B2150' : '#FFFFFF';
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (L + 0.05) >= 4.5 ? '#FFFFFF' : '#1B2150';      // white only where it meets WCAG AA contrast
 }

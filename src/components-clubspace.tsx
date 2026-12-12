@@ -54,7 +54,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
   const [adding, setAdding] = useState(false);
   const [me, setMe] = useState('');
   const book = space?.book ?? null;
-  const bookId = book ? clubBookId(club.code, book.title) : '';
+  const bookId = book?.id ? clubBookId(club.code, book.id) : '';
   const mine = book && books?.find((b) => b.catalogueId === bookId || matchesClubBook(bookId, b.title));
   const { sets, results } = useQuizzes(bookId || undefined);
   const progress = mine?.progress ?? 0;
@@ -63,7 +63,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
   // Let the host see how far along the member is (once per whole-percent change).
   useEffect(() => {
     if (!mine || !book) return;
-    displayName(member?.firstName).then((n) => syncClubProgress(club.code, { ...mine, title: book.title, catalogueId: bookId }, n));
+    displayName(member?.firstName).then((n) => syncClubProgress(club.code, book.id, mine, n));
   }, [mine?.progress, bookId]);
 
   async function share() {
@@ -76,8 +76,9 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
   const today = todayIso();
   const events = (space?.events ?? []).filter((e) => e.date >= today);
 
+  const accent = brand.accent || '#28326F';
   return (
-    <div class="club-space" style={{ ['--club' as string]: brand.accent || '#28326F' }}>
+    <div class="club-space" style={{ ['--club' as string]: accent, ['--club-ink' as string]: onAccent(accent) }}>
       <ClubHeader club={brand} actions={<>
         <button class="btn btn-sm" onClick={share}>Invite members</button>
         <a class="btn btn-sm btn-ghost" href="#/library/league">League table</a>
@@ -86,7 +87,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
       <section class="section" style={{ marginTop: 24 }}>
         <div class="section-head">
           <p class="eyebrow" style={{ margin: 0 }}>Book of the month</p>
-          {book && !mine && <button class="link" onClick={() => setAdding(true)}>Start the book</button>}
+          {book && !mine && <button class="btn btn-sm" onClick={() => setAdding(true)}>Start the book</button>}
         </div>
         {book ? (
           <div class="card" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
@@ -96,7 +97,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
               <p class="h3" style={{ marginTop: 8 }}>{book.title}</p>
               {book.author && <p class="small" style={{ margin: '2px 0 0' }}>{book.author}</p>}
               {mine
-                ? <div style={{ marginTop: 12 }}><Progress value={progress} /><p class="small" style={{ marginTop: 6 }}>You're at {pct(progress)}. <a class="link" href={`#/book/${mine.id}`}>Update</a></p></div>
+                ? <div style={{ marginTop: 12 }}><Progress value={progress} /><div class="row" style={{ justifyContent: 'space-between', marginTop: 8, gap: 8 }}><span class="small">You're at {pct(progress)}</span><a class="btn btn-sm btn-ghost" href={`#/book/${mine.id}`}>Update</a></div></div>
                 : <p class="small" style={{ marginTop: 10 }}>Add your copy (EPUB, audiobook or a print book you log by page) to track progress and unlock quizzes.</p>}
             </div>
           </div>
@@ -112,7 +113,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
             <div class="session">
               <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
               <span class="tag club-tag">{formatDate(e.date)}</span>
-              <span class="when">{[e.time, e.venue].filter(Boolean).join(' · ')}</span>
+              <span class="when">{[e.time, e.membersOnly ? 'Venue shared with members' : e.venue].filter(Boolean).join(' · ')}</span>
               {(e.details || e.link) && <span class="acts">{e.details && <span class="small">{e.details}</span>}{e.link && <a href={e.link} target="_blank" rel="noopener">Details →</a>}</span>}
             </div>
           ))}</div>
@@ -131,8 +132,8 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
                   <a class={`card quiz-card ${open ? '' : 'locked'}`} href={`#/quiz/${encodeURIComponent(q.id)}`}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p class="h3">{q.title}</p>
-                      <p class="small" style={{ marginTop: 2 }}>{q.questions.length} question{q.questions.length === 1 ? "" : "s"} · {QUESTION_SECONDS}s each · {open ? (r ? `Your score: ${(r.first ?? r).score} of ${(r.first ?? r).total}` : 'Ready') : `Unlocks at ${pct(q.unlockAt)}`}</p>
-                      {!open && <div style={{ marginTop: 10 }}><Progress value={q.unlockAt ? Math.min(1, progress / q.unlockAt) : 1} /></div>}
+                      <p class="small" style={{ marginTop: 2 }}>{q.questions.length} question{q.questions.length === 1 ? "" : "s"} · {QUESTION_SECONDS}s each · {open ? (r ? `Your score: ${(r.first ?? r).score} of ${(r.first ?? r).total}` : 'Ready') : !mine ? 'Add the book to unlock' : `Unlocks at ${pct(q.unlockAt)}`}</p>
+                      {!open && mine && q.unlockAt > 0 && <div style={{ marginTop: 10 }}><Progress value={Math.min(1, progress / q.unlockAt)} /></div>}
                     </div>
                     <span class={`tag ${open ? 'club-tag' : 'tag-muted'}`}>{open ? (r ? 'Retake' : 'Start') : 'Locked'}</span>
                   </a>
@@ -144,6 +145,8 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
       )}
 
       {book && space && space.leaderboard.length > 0 && <ClubBoard space={space} me={me} />}
+
+      <section class="section"><OpenLeagueTable myName={brand.name} limit={5} /></section>
 
       {adding && book && <AddBookSheet onClose={() => setAdding(false)} shelf="league" catalogueId={bookId} presetTitle={book.title} presetAuthor={book.author} coverUrl={book.cover || undefined} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
@@ -170,11 +173,11 @@ function ClubBoard({ space, me }: { space: ClubSpace; me: string }) {
 }
 
 /** The Open League: every club using Nouveau, ranked by the last 28 days of activity. Hosts can hide their club. */
-export function OpenLeagueTable({ myName }: { myName?: string }) {
+export function OpenLeagueTable({ myName, limit }: { myName?: string; limit?: number }) {
   const [data, setData] = useState<{ days: number; table: import('./lib/clubspace').OpenRow[] } | null | undefined>(undefined);
   useEffect(() => { fetchOpenTable().then(setData); }, []);
   if (data === undefined) return null;
-  const rows = data?.table ?? [];
+  const all = data?.table ?? [], rows = limit ? all.slice(0, limit) : all;
   return (
     <section style={{ marginBottom: 40 }}>
       <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Open League</p><span class="small">Last {data?.days ?? 28} days</span></div>
@@ -195,7 +198,8 @@ export function OpenLeagueTable({ myName }: { myName?: string }) {
           })}
         </ol>
       ) : <div class="card"><p class="text">Clubs appear here once they start reading together in the app.</p></div>}
-      <p class="small" style={{ marginTop: 12 }}>Every club using Nouveau is in. Points: 1 per member reading, 1 per quiz played, 2 per club event held.</p>
+      {limit && all.length > limit ? <a class="btn btn-sm btn-ghost" style={{ marginTop: 12 }} href="#/library/league">See the full table</a> : null}
+      <p class="small" style={{ marginTop: 12 }}>Every club using Nouveau is in. Points: 1 per member reading, 1 per quiz played, 2 per club event held (events scheduled ahead).</p>
     </section>
   );
 }

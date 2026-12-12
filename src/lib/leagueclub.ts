@@ -8,7 +8,7 @@ import { STAGING, trackEvent } from './track';
 const store = createStore('nouveau-member', 'kv');
 
 export interface MyClub { code: string; name: string; country: string; city: string; title?: string; points?: number; joined?: number; joinedAt: number }
-export interface ClubCard { code: string; name: string; country: string; city: string; members: string; title: string; points: number; joined: number }
+export interface ClubCard { code: string; name: string; country: string; city: string; members: string; title: string; points: number; joined: number; tagline?: string; accent?: string; logo?: string }
 
 export const CODE_RE = /^[A-Za-z2-9]{8}$/;
 export const clubLink = (code: string) => `${location.origin}${location.pathname}#club=${code}`;

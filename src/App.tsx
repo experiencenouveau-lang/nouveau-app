@@ -25,7 +25,7 @@ import { Listen, MiniPlayer } from './screens/Listen';
 import { startSync } from './lib/sync';
 import { migrateLocalFiles } from './lib/db';
 import { CODE_RE, refreshClub } from './lib/leagueclub';
-import { CLUBS_ON, primeClubQuizzes } from './lib/clubspace';
+import { CLUBS_ON, primeClubQuizzes, useClubsOn } from './lib/clubspace';
 import { Host } from './screens/Host';
 
 const NAV = [
@@ -72,7 +72,7 @@ function takePairCode(): string | null {
 function takeHostCode(): string | null {
   const m = location.hash.match(/^#host=([A-Za-z0-9]{12})$/);
   if (!m || !CLUBS_ON) return null;
-  history.replaceState(null, '', location.pathname + location.search + '#/host');
+  history.replaceState(null, '', location.pathname + location.search + '#/');   // keep the code out of history; the effect below opens #/host
   return m[1].toUpperCase();
 }
 
@@ -86,6 +86,7 @@ function takeClubCode(): string | null {
 
 export function App() {
   const path = useRoute();
+  const clubsOn = useClubsOn();
   const settings = useSettings();
   const member = useMember();
   const [toast, setToast] = useState('');
@@ -145,10 +146,10 @@ export function App() {
   if (pairCode !== null || parts[0] === 'pair') return <PairScreen initial={pairCode ?? undefined} onDone={(t) => { setPairCode(null); if (t) setToast(t); go('/'); }} />;
 
   // A League club's members' link.
-  if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go('/'); }} />;
+  if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go(t && clubsOn ? '/club' : '/'); }} />;
 
   // A club host opening their host link before using the app: host tools first, the welcome later.
-  if (CLUBS_ON && (hostCode || parts[0] === 'host') && !settings.onboarded && !member) return <main class="main"><Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} />{toast && <Toast text={toast} onDone={() => setToast('')} />}</main>;
+  if (clubsOn && (hostCode || parts[0] === 'host') && !settings.onboarded && !member) return <main class="main"><Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} />{toast && <Toast text={toast} onDone={() => setToast('')} />}</main>;
 
   // First run: link the membership or continue as a guest.
   if (!settings.onboarded && !member && !linking) return <><Welcome /><FeedbackWidget raised={false} /></>;
@@ -163,7 +164,7 @@ export function App() {
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
     case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
-    case 'host': screen = CLUBS_ON ? <Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} /> : <Home />; break;
+    case 'host': screen = clubsOn ? <Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} /> : <Home />; break;
     default: screen = <Home />;
   }
 
