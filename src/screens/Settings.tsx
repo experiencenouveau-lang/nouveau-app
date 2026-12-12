@@ -98,6 +98,18 @@ export function Settings() {
         <RemindersCard />
       </section>
 
+      {s && (
+        <section class="section">
+          <p class="eyebrow">Help Nouveau grow</p>
+          <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input type="checkbox" checked={!!s.shareStats} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+              onChange={async (e) => { const next = { ...s, shareStats: (e.target as HTMLInputElement).checked }; await saveSettings(next); setS(next); setToast(next.shareStats ? 'Thank you. Sharing anonymous stats.' : 'Stopped sharing stats'); }} />
+            <span><span class="h3" style={{ display: 'block' }}>Share anonymous reading stats</span>
+              <span class="small">Once a week: whether you read, how far you are in the book of the month (in quarters), quizzes taken and whether you're in a club. No names, emails or other books. Helps us show authors and partners that Nouveau readers finish books.</span></span>
+          </label>
+        </section>
+      )}
+
       <section class="section">
         <p class="eyebrow">Help</p>
         <a class="card help-card" href={GUIDE_URL} target="_blank" rel="noopener">

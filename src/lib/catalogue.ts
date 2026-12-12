@@ -180,6 +180,9 @@ export async function initCatalogue() {
 }
 
 /** The title the sheet uses for a catalogue book id (falls back to the id). */
+/** Id of Nouveau's current book of the month, if any. */
+export const currentBookId = () => catalogue.find((b) => b.current)?.id;
+
 export const bookTitleFor = (id: string) => catalogue.find((b) => b.id === id)?.title ?? id;
 
 export function useCatalogue() {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { go, useRoute } from './lib/router';
 import { IconClub, IconHome, IconLibrary, IconSettings } from './lib/icons';
-import { initCatalogue } from './lib/catalogue';
+import { initCatalogue, currentBookId } from './lib/catalogue';
 import { resendScores } from './lib/clubapi';
+import { sendStats } from './lib/stats';
 import { getSettings, saveSettings } from './lib/db';
 import { linkWithKey, refreshMember, sampleMember, saveMember } from './lib/member';
 import { useMember, useSettings } from './lib/hooks';
@@ -85,7 +86,7 @@ export function App() {
   useEffect(() => {
     handleIncomingLink(setToast).finally(() => setLinking(false));
     migrateLocalFiles().finally(startSync);
-    initCatalogue().then(() => resendScores());
+    initCatalogue().then(() => { resendScores(); sendStats(currentBookId()); });
     window.addEventListener('online', () => resendScores());
     refreshMember();
     refreshClub();
