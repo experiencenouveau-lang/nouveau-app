@@ -109,7 +109,7 @@ export function QuizPlay({ id }: { id: string }) {
       return;
     }
     const me = await identity();
-    if (!me) { setRankNote('Link your membership to appear on the leaderboard.'); return; }
+    if (!me) { setRankNote('Link your membership (Club tab, bottom) and this score goes to the leaderboard.'); return; }
     const bookTitle = catalogue.find((b) => b.id === quiz!.bookId)?.title ?? quiz!.bookId;
     try {
       const r = await submitScoreWithRetry(bookTitle, quiz!.title, final, total);

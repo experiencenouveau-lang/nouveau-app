@@ -1,3 +1,4 @@
+import { clear, createStore } from 'idb-keyval';
 import { useEffect, useState } from 'preact/hooks';
 import { Settings as S, getSettings, saveSettings } from '../lib/db';
 import { useBooks, useMember } from '../lib/hooks';
@@ -38,7 +39,10 @@ export function Settings() {
     setConfirming(null);
     if (club) leaveClub();
     // Every store the app keeps on this device (books, membership and club, quiz results, club spaces and host access).
-    for (const db of ['nouveau', 'nouveau-member', 'nouveau-quiz', 'nouveau-clubs']) indexedDB.deleteDatabase(db);
+    // Empty each store rather than deleting the databases: a delete waits for every open connection (another tab,
+    // a background sync) and the reloaded app would then hang on a blank screen behind it.
+    await Promise.all(['nouveau', 'nouveau-member', 'nouveau-quiz', 'nouveau-clubs'].map((db) =>
+      clear(createStore(db, 'kv')).catch(() => { /* store not created on this device */ })));
     try { localStorage.clear(); } catch { /* storage blocked */ }
     setToast('All data cleared');
     setTimeout(() => { location.hash = '#/'; location.reload(); }, 800);
@@ -137,13 +141,14 @@ export function Settings() {
         <p class="eyebrow">Storage</p>
         <ul class="list">
           <li><span class="text">Books on this device</span><span class="h3">{books?.length ?? 0}</span></li>
-          <li><span class="text">Saved on</span><span class="h3">This device only</span></li>
+          <li><span class="text">Book and audio files</span><span class="h3">This device only</span></li>
+          <li><span class="text">Library and progress</span><span class="h3">{member ? 'Synced to your account' : 'This device only'}</span></li>
         </ul>
         <button class="small" style={{ marginTop: 20, color: '#B4441A' }} onClick={() => setConfirming('clear')}>Clear all data on this device</button>
       </section>
 
       <FooterIcon />
-      {confirming === 'clear' && <ConfirmSheet title="Clear all data?" text="All books, reading positions, reading time and your linked membership on this device will be deleted. This cannot be undone." action="Clear data" onConfirm={clearAll} onClose={() => setConfirming(null)} />}
+      {confirming === 'clear' && <ConfirmSheet title="Clear all data?" text={member ? "Everything on this device is deleted and it is unlinked. Your synced library stays with your account: link again with your email to get it back." : "All books, reading positions and reading time on this device will be deleted. This cannot be undone."} action="Clear data" onConfirm={clearAll} onClose={() => setConfirming(null)} />}
       {confirming === 'leave' && club && <ConfirmSheet title={`Leave ${club.name}?`} text="Your books and reading stay on this device. You can rejoin any time with your club's link." action="Leave club" onConfirm={async () => { setConfirming(null); await leaveClub(); setToast(`You've left ${club.name}`); }} onClose={() => setConfirming(null)} />}
       {confirming === 'unlink' && <ConfirmSheet title="Unlink this device?" text="Your books stay on this device. You can link again any time with your email." action="Unlink" onConfirm={async () => { setConfirming(null); await unlinkMember(); setToast('Membership unlinked'); }} onClose={() => setConfirming(null)} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
