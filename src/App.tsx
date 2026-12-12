@@ -23,12 +23,14 @@ import { Listen, MiniPlayer } from './screens/Listen';
 import { startSync } from './lib/sync';
 import { migrateLocalFiles } from './lib/db';
 import { CODE_RE, refreshClub } from './lib/leagueclub';
+import { CLUBS_ON, primeClubQuizzes } from './lib/clubspace';
+import { Host } from './screens/Host';
 
 const NAV = [
   { href: '/', label: 'Home', icon: IconHome, match: (p: string) => p === '/' },
   { href: '/library', label: 'Library', icon: IconLibrary, match: (p: string) => p.startsWith('/library') || p.startsWith('/book') || p.startsWith('/club/') },
   { href: '/club', label: 'Club', icon: IconClub, match: (p: string) => p === '/club' || p.startsWith('/quiz') },
-  { href: '/settings', label: 'Settings', icon: IconSettings, match: (p: string) => p.startsWith('/settings') },
+  { href: '/settings', label: 'Settings', icon: IconSettings, match: (p: string) => p.startsWith('/settings') || p.startsWith('/host') },
 ];
 
 async function markOnboarded() { const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true }); }
@@ -64,6 +66,14 @@ function takePairCode(): string | null {
   return m[1];
 }
 
+/** "#host=<code>" from a club host's approval email: returns the code and clears it from the address. */
+function takeHostCode(): string | null {
+  const m = location.hash.match(/^#host=([A-Za-z0-9]{12})$/);
+  if (!m || !CLUBS_ON) return null;
+  history.replaceState(null, '', location.pathname + location.search + '#/host');
+  return m[1].toUpperCase();
+}
+
 /** "#club=<code>" from a League club's members' link: returns the code and clears it from the address. */
 function takeClubCode(): string | null {
   const m = location.hash.match(/^#club=([A-Za-z2-9]{8})$/);
@@ -80,6 +90,7 @@ export function App() {
   const [linking, setLinking] = useState(/^#(member=|sample-member)/.test(location.hash));
   const [clubCode, setClubCode] = useState<string | null>(() => takeClubCode());
   const [pairCode, setPairCode] = useState<string | null>(() => takePairCode());
+  const [hostCode, setHostCode] = useState<string | null>(() => takeHostCode());
 
   useEffect(() => {
     handleIncomingLink(setToast).finally(() => setLinking(false));
@@ -87,15 +98,18 @@ export function App() {
     initCatalogue();
     refreshMember();
     refreshClub();
+    primeClubQuizzes();
     const on = () => {
       if (/^#(member=|sample-member)/.test(location.hash)) handleIncomingLink(setToast);
       const c = takeClubCode(); if (c) setClubCode(c);
       const p = takePairCode(); if (p) setPairCode(p);
+      const h = takeHostCode(); if (h) setHostCode(h);
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
+  useEffect(() => { if (hostCode) go('/host'); }, [hostCode]);
   useEffect(() => { trackVisit(); }, [path]);
 
   // In-app reading nudge: once per reading slot, while the app is open.
@@ -130,6 +144,9 @@ export function App() {
   // A League club's members' link.
   if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go('/'); }} />;
 
+  // A club host opening their host link before using the app: host tools first, the welcome later.
+  if (CLUBS_ON && (hostCode || parts[0] === 'host') && !settings.onboarded && !member) return <main class="main"><Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} />{toast && <Toast text={toast} onDone={() => setToast('')} />}</main>;
+
   // First run: link the membership or continue as a guest.
   if (!settings.onboarded && !member && !linking) return <><Welcome /><FeedbackWidget raised={false} /></>;
 
@@ -143,6 +160,7 @@ export function App() {
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
     case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
+    case 'host': screen = CLUBS_ON ? <Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} /> : <Home />; break;
     default: screen = <Home />;
   }
 

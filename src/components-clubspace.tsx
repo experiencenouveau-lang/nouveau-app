@@ -1,0 +1,201 @@
+// A League club's own space on the Club tab: its identity (with Nouveau's marks kept), book of the month,
+// events, quizzes and club leaderboard. Members never share book files: each adds their own copy.
+import { useEffect, useState } from 'preact/hooks';
+import { MyClub, shareClub, deviceId } from './lib/leagueclub';
+import { ClubBrand, ClubSpace, clubBookId, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
+import { useBooks, useMember } from './lib/hooks';
+import { getSettings } from './lib/db';
+import { AddBookSheet, Cover, Progress, Toast, pct } from './components';
+import { QUESTION_SECONDS, useQuizzes } from './lib/quiz';
+import { myHash } from './lib/clubapi';
+import { formatDate, todayIso } from './lib/catalogue';
+
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+/** The club's mark: its logo, or its initials on its colour. */
+export function ClubMark({ club, size = 56 }: { club: Pick<ClubBrand, 'name' | 'logo' | 'accent'>; size?: number }) {
+  const bg = club.accent || '#28326F';
+  return club.logo
+    ? <img class="club-mark" src={club.logo} alt="" width={size} height={size} style={{ width: size, height: size }} />
+    : <span class="club-mark" style={{ width: size, height: size, background: bg, color: onAccent(bg), fontSize: size * 0.36 }}>{initials(club.name)}</span>;
+}
+
+/** Club header: the club's own name, tagline, colour and logo, signed "on Nouveau". */
+export function ClubHeader({ club, actions }: { club: ClubBrand; actions?: preact.ComponentChildren }) {
+  const accent = club.accent || '#28326F';
+  const where = [club.city, club.country].filter(Boolean).join(', ');
+  return (
+    <div class="card club-head" style={{ ['--club' as string]: accent }}>
+      <div class="club-band" />
+      <div class="row" style={{ gap: 14, alignItems: 'center' }}>
+        <ClubMark club={club} />
+        <div style={{ minWidth: 0 }}>
+          <p class="h3 club-name">{club.name}</p>
+          {club.tagline && <p class="small" style={{ margin: '2px 0 0' }}>{club.tagline}</p>}
+          <p class="small" style={{ margin: '2px 0 0' }}>{where}{club.joined ? `${where ? ' · ' : ''}${club.joined} on the app` : ''}</p>
+        </div>
+      </div>
+      <p class="on-nouveau"><img src="brand/nouveau-icon-small.svg" alt="" width="14" height="14" /> on Nouveau · League club</p>
+      {actions && <div class="actions" style={{ justifyContent: 'flex-start', marginTop: 14 }}>{actions}</div>}
+    </div>
+  );
+}
+
+async function displayName(fallback?: string) {
+  const s = await getSettings();
+  return s.name?.trim() || fallback || 'Member';
+}
+
+export function ClubSpaceSection({ club }: { club: MyClub }) {
+  const space = useClubSpace(club.code);
+  const books = useBooks();
+  const member = useMember();
+  const [toast, setToast] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [me, setMe] = useState('');
+  const book = space?.book ?? null;
+  const bookId = book ? clubBookId(club.code, book.title) : '';
+  const mine = book && books?.find((b) => b.catalogueId === bookId || matchesClubBook(bookId, b.title));
+  const { sets, results } = useQuizzes(bookId || undefined);
+  const progress = mine?.progress ?? 0;
+
+  useEffect(() => { deviceId().then(myHash).then(setMe); }, []);
+  // Let the host see how far along the member is (once per whole-percent change).
+  useEffect(() => {
+    if (!mine || !book) return;
+    displayName(member?.firstName).then((n) => syncClubProgress(club.code, { ...mine, title: book.title, catalogueId: bookId }, n));
+  }, [mine?.progress, bookId]);
+
+  async function share() {
+    const r = await shareClub(club);
+    if (r === 'copied') setToast('Club link copied');
+    else if (r === 'failed') setToast("Couldn't share. Ask your club host for the link.");
+  }
+
+  const brand: ClubBrand = space?.club ?? { code: club.code, name: club.name, city: club.city, country: club.country, tagline: '', accent: '', logo: '', visible: true, joined: club.joined };
+  const today = todayIso();
+  const events = (space?.events ?? []).filter((e) => e.date >= today);
+
+  return (
+    <div class="club-space" style={{ ['--club' as string]: brand.accent || '#28326F' }}>
+      <ClubHeader club={brand} actions={<>
+        <button class="btn btn-sm" onClick={share}>Invite members</button>
+        <a class="btn btn-sm btn-ghost" href="#/library/league">League table</a>
+      </>} />
+
+      <section class="section" style={{ marginTop: 24 }}>
+        <div class="section-head">
+          <p class="eyebrow" style={{ margin: 0 }}>Book of the month</p>
+          {book && !mine && <button class="link" onClick={() => setAdding(true)}>Start the book</button>}
+        </div>
+        {book ? (
+          <div class="card" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+            <div style={{ width: 64, flex: 'none' }}><Cover title={book.title} author={book.author} url={book.cover || undefined} /></div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              {(book.starts || book.ends) && <span class="tag club-tag">{[book.starts && formatDate(book.starts), book.ends && formatDate(book.ends)].filter(Boolean).join(' to ')}</span>}
+              <p class="h3" style={{ marginTop: 8 }}>{book.title}</p>
+              {book.author && <p class="small" style={{ margin: '2px 0 0' }}>{book.author}</p>}
+              {mine
+                ? <div style={{ marginTop: 12 }}><Progress value={progress} /><p class="small" style={{ marginTop: 6 }}>You're at {pct(progress)}. <a class="link" href={`#/book/${mine.id}`}>Update</a></p></div>
+                : <p class="small" style={{ marginTop: 10 }}>Add your copy (EPUB, audiobook or a print book you log by page) to track progress and unlock quizzes.</p>}
+            </div>
+          </div>
+        ) : (
+          <div class="card"><p class="h3">This month's book is coming</p><p class="text" style={{ marginTop: 4 }}>Your host will set it here.</p></div>
+        )}
+      </section>
+
+      {events.length > 0 && (
+        <section class="section">
+          <p class="eyebrow">Club events</p>
+          <div>{events.map((e) => (
+            <div class="session">
+              <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
+              <span class="tag club-tag">{formatDate(e.date)}</span>
+              <span class="when">{[e.time, e.venue].filter(Boolean).join(' · ')}</span>
+              {(e.details || e.link) && <span class="acts">{e.details && <span class="small">{e.details}</span>}{e.link && <a href={e.link} target="_blank" rel="noopener">Details →</a>}</span>}
+            </div>
+          ))}</div>
+        </section>
+      )}
+
+      {book && (
+        <section class="section">
+          <p class="eyebrow">Club quizzes</p>
+          {sets.length ? (
+            <div class="quiz-list">
+              {sets.map((q) => {
+                const open = !!mine && progress >= q.unlockAt;
+                const r = results[q.id];
+                return (
+                  <a class={`card quiz-card ${open ? '' : 'locked'}`} href={`#/quiz/${encodeURIComponent(q.id)}`}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p class="h3">{q.title}</p>
+                      <p class="small" style={{ marginTop: 2 }}>{q.questions.length} question{q.questions.length === 1 ? "" : "s"} · {QUESTION_SECONDS}s each · {open ? (r ? `Your score: ${(r.first ?? r).score} of ${(r.first ?? r).total}` : 'Ready') : `Unlocks at ${pct(q.unlockAt)}`}</p>
+                      {!open && <div style={{ marginTop: 10 }}><Progress value={q.unlockAt ? Math.min(1, progress / q.unlockAt) : 1} /></div>}
+                    </div>
+                    <span class={`tag ${open ? 'club-tag' : 'tag-muted'}`}>{open ? (r ? 'Retake' : 'Start') : 'Locked'}</span>
+                  </a>
+                );
+              })}
+            </div>
+          ) : <div class="card"><p class="text">No quizzes yet. Your host can add them.</p></div>}
+        </section>
+      )}
+
+      {book && space && space.leaderboard.length > 0 && <ClubBoard space={space} me={me} />}
+
+      {adding && book && <AddBookSheet onClose={() => setAdding(false)} shelf="league" catalogueId={bookId} presetTitle={book.title} presetAuthor={book.author} coverUrl={book.cover || undefined} />}
+      {toast && <Toast text={toast} onDone={() => setToast('')} />}
+    </div>
+  );
+}
+
+function ClubBoard({ space, me }: { space: ClubSpace; me: string }) {
+  return (
+    <section class="section">
+      <p class="eyebrow">Club leaderboard</p>
+      <ol class="league-list card" style={{ padding: '4px 20px' }}>
+        {space.leaderboard.map((x) => (
+          <li class={x.keyHash === me ? 'lg-mine' : ''}>
+            <span class="lg-pos">{x.rank}</span>
+            <span class="lg-club"><span class="h3">{x.name}{x.keyHash === me ? ' (you)' : ''}</span><span class="small">{x.sets} quiz{x.sets === 1 ? '' : 'zes'}</span></span>
+            <span class="lg-pts">{x.score}<span class="small">/{x.total}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p class="small" style={{ marginTop: 8 }}>First attempts count. Your club's activity also earns it points in the Open League.</p>
+    </section>
+  );
+}
+
+/** The Open League: every club using Nouveau, ranked by the last 28 days of activity. Hosts can hide their club. */
+export function OpenLeagueTable({ myName }: { myName?: string }) {
+  const [data, setData] = useState<{ days: number; table: import('./lib/clubspace').OpenRow[] } | null | undefined>(undefined);
+  useEffect(() => { fetchOpenTable().then(setData); }, []);
+  if (data === undefined) return null;
+  const rows = data?.table ?? [];
+  return (
+    <section style={{ marginBottom: 40 }}>
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Open League</p><span class="small">Last {data?.days ?? 28} days</span></div>
+      {rows.length ? (
+        <ol class="league-list">
+          {rows.map((c) => {
+            const mine = !!myName && c.name.toLowerCase() === myName.toLowerCase();
+            return (
+              <li class={mine ? 'lg-mine' : undefined}>
+                <span class="lg-pos">{c.rank}</span>
+                {c.nouveau ? <img class="club-mark" src="brand/nouveau-icon-navy-tile.svg" alt="" width={32} height={32} style={{ width: 32, height: 32 }} /> : <ClubMark club={c} size={32} />}
+                <span class="lg-club"><span class="h3">{c.name}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}</span>
+                  <span class="small">{c.readers} reading · {c.quizzes} quiz{c.quizzes === 1 ? '' : 'zes'} · {c.events} event{c.events === 1 ? '' : 's'}</span>
+                  {mine && <span class="row" style={{ gap: 6, marginTop: 6 }}><span class="tag tag-accent">Your club</span></span>}</span>
+                <span class="lg-pts">{c.points}<span class="small"> pts</span></span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <div class="card"><p class="text">Clubs appear here once they start reading together in the app.</p></div>}
+      <p class="small" style={{ marginTop: 12 }}>Every club using Nouveau is in. Points: 1 per member reading, 1 per quiz played, 2 per club event held.</p>
+    </section>
+  );
+}

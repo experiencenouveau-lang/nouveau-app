@@ -11,6 +11,9 @@ const clearRun = (id: string) => { try { localStorage.removeItem(runKey(id)); } 
 const TIMED_OUT = -1;
 import { identity, submitScore } from '../lib/clubapi';
 import { useCatalogue } from '../lib/catalogue';
+import { isClubQuiz, matchesClubBook, submitClubScore } from '../lib/clubspace';
+import { getSettings } from '../lib/db';
+import { getMember } from '../lib/member';
 import { useBooks } from '../lib/hooks';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
@@ -57,7 +60,7 @@ export function QuizPlay({ id }: { id: string }) {
   }, [started, done, picked, deadline, i]);
 
   if (!quiz) return <div class="page"><p class="text">Quiz not found.</p><a class="link" href="#/club">Back to Club</a></div>;
-  const mine = books?.find((b) => b.catalogueId === quiz.bookId);
+  const mine = books?.find((b) => b.catalogueId === quiz.bookId) ?? books?.find((b) => matchesClubBook(quiz.bookId, b.title));
   if (books && (!mine || mine.progress < quiz.unlockAt)) {
     return (
       <div class="page">
@@ -95,6 +98,16 @@ export function QuizPlay({ id }: { id: string }) {
     trackEvent('quiz_completed', `${quiz!.title} · ${final}/${total}${isFirst ? '' : ' · practice'}`);
     setDone(true);
     if (!isFirst) { setRankNote('Practice round: only your first attempt counts for the leaderboard.'); return; }
+    if (isClubQuiz(quiz!.id)) {                       // a League club's own quiz: scores go to the club leaderboard
+      const own = books?.find((b) => b.catalogueId === quiz!.bookId) ?? books?.find((b) => matchesClubBook(quiz!.bookId, b.title));
+      const s = await getSettings(), m = await getMember();
+      try {
+        const r = await submitClubScore(quiz!, own?.title ?? quiz!.title, final, total, s.name?.trim() || m?.firstName || 'Member');
+        if (r?.ok) { await markSent(quiz!.id); setRankNote("Your score is on your club's leaderboard."); }
+        else setRankNote("Your score is saved here. It couldn't reach your club's leaderboard just now.");
+      } catch { setRankNote("Your score is saved here. It couldn't reach your club's leaderboard just now."); }
+      return;
+    }
     const me = await identity();
     if (!me) { setRankNote('Link your membership to appear on the leaderboard.'); return; }
     const bookTitle = catalogue.find((b) => b.id === quiz!.bookId)?.title ?? quiz!.bookId;

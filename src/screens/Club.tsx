@@ -13,7 +13,7 @@ import { IconCalendar } from '../lib/icons';
 import { QUESTION_SECONDS, useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 import { useClub } from '../lib/leagueclub';
-import { MyClubCard } from '../components-myclub';
+import { ClubSpaceSection } from '../components-clubspace';
 import { SwapCard } from '../components-swap';
 
 export function Club() {
@@ -33,8 +33,8 @@ export function Club() {
     <div class="page">
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <h1 class="h1">Club</h1>
-      {club && <section class="section" style={{ marginTop: 0 }}><MyClubCard club={club} /></section>}
-      {club && current && <p class="eyebrow" style={{ marginTop: 8 }}>Reading with Nouveau</p>}
+      {club && <section class="section" style={{ marginTop: 0 }}><ClubSpaceSection club={club} /></section>}
+      {club && current && <p class="eyebrow" style={{ marginTop: 48 }}>Also on Nouveau: the main club</p>}
 
       {current && (
         <>

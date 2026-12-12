@@ -7,6 +7,8 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
+import { OpenLeagueTable } from '../components-clubspace';
+import { CLUBS_ON } from '../lib/clubspace';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -59,9 +61,10 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
+        {active === 'league' && CLUBS_ON && <OpenLeagueTable myName={myClub?.name} />}
         {active === 'league' && (league.length ? (
           <>
-            <p class="eyebrow">League table</p>
+            <p class="eyebrow">{CLUBS_ON ? "Founders' Cup" : 'League table'}</p>
             <ol class="league-list">
               {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
                 <li class={myClub && myClub.name.toLowerCase() === c.club.toLowerCase() ? 'lg-mine' : undefined}>

@@ -9,9 +9,11 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
+import { CLUBS_ON, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
+  const host = useHostCode();
   const [s, setS] = useState<S | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [toast, setToast] = useState('');
@@ -64,6 +66,16 @@ export function Settings() {
       </section>
 
       {member && !member.sample && !STAGING && <section class="section"><p class="eyebrow">Your devices</p><DevicesCard /></section>}
+
+      {CLUBS_ON && (
+        <section class="section">
+          <p class="eyebrow">Run a club</p>
+          <div class="card row" style={{ justifyContent: 'space-between' }}>
+            <div><p class="h3">{host ? 'Host tools' : 'Are you a club host?'}</p><p class="small" style={{ marginTop: 2 }}>{host ? 'Your book of the month, events, quizzes and members.' : 'Use the host code from your League approval email.'}</p></div>
+            <a class="btn btn-sm" href="#/host">{host ? 'Open' : 'Enter code'}</a>
+          </div>
+        </section>
+      )}
 
       {club && (
         <section class="section">

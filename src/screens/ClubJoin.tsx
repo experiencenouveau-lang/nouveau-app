@@ -1,3 +1,4 @@
+import { CLUBS_ON } from '../lib/clubspace';
 import { useEffect, useState } from 'preact/hooks';
 import { getSettings, saveSettings } from '../lib/db';
 import { ClubCard, fetchClub, getClub, joinClub, MyClub } from '../lib/leagueclub';
@@ -68,7 +69,7 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
           <p class="text" style={{ marginTop: 16, fontSize: 16 }}>
             {where}{card.joined ? ` · ${card.joined} already on the app` : ''}
           </p>
-          <p class="text" style={{ marginTop: 12 }}>The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.</p>
+          <p class="text" style={{ marginTop: 12 }}>{CLUBS_ON ? 'Your club\'s book of the month, events and quizzes, with reading tools and reminders, in one free app.' : 'The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.'}</p>
           <div class="field" style={{ marginTop: 24 }}>
             <label for="club-name">Your first name</label>
             <input id="club-name" class="input" autoComplete="given-name" placeholder="First name" required value={name}

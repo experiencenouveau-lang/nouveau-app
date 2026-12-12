@@ -488,3 +488,25 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .swap-card .actions { margin-top: 16px; gap: 12px; align-items: center; }
 @media (max-width: 420px) { .swap-pair { grid-template-columns: 1fr; } }
 .page.listen { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+
+/* Nouveau for clubs: a club's own colour (--club) leads its space; Nouveau's marks stay alongside. */
+.club-head { position: relative; overflow: hidden; padding-top: 26px; }
+.club-band { position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--club, var(--navy)); }
+.club-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 14px; object-fit: cover; font-weight: 500; letter-spacing: .5px; border: 1px solid var(--line); background: var(--white); }
+.club-name { margin: 0; }
+.on-nouveau { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; font-size: 12px; letter-spacing: .4px; color: var(--muted); }
+.club-space .club-tag { background: color-mix(in srgb, var(--club) 14%, white); color: color-mix(in srgb, var(--club) 80%, black); }
+.club-space .btn:not(.btn-ghost) { background: var(--club); border-color: var(--club); }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--white); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--orange); }
+.code-input { letter-spacing: 3px; font-size: 18px; text-transform: uppercase; }
+.q-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.q-opt { display: flex; align-items: center; gap: 10px; }
+.q-opt input[type="radio"] { width: 20px; height: 20px; flex: none; accent-color: var(--orange); }
+.member-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.member-row:last-child { border-bottom: 0; }
+.member-prog { display: flex; align-items: center; gap: 10px; width: 46%; }
+.member-prog > :first-child { flex: 1; }
+.host .row > .field { min-width: 0; }
+.host input[type="date"] { width: 100%; min-width: 0; }
