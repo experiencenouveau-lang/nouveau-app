@@ -4,6 +4,8 @@
 import { API_URL, getMember } from './member';
 import { STAGING, tester, testerName } from './track';
 import { getSettings } from './db';
+import { findQuiz, getResults, markSent } from './quiz';
+import { bookTitleFor } from './catalogue';
 
 const endpoint = () => (STAGING ? window.STAGING_TRACK_URL || '' : API_URL);
 
@@ -41,6 +43,33 @@ export async function submitScore(book: string, set: string, score: number, tota
   return post(STAGING
     ? { type: 'score', tester: me.id, name: me.name, city: me.city, book, set, score, total }
     : { type: 'score', key: me.id, name: me.name, book, set, score, total });
+}
+
+let resending = false;
+/** Sends first-attempt scores that never reached the leaderboard (offline, or a busy moment such as a trivia night). */
+export async function resendScores() {
+  if (resending || !navigator.onLine) return;
+  resending = true;
+  try {
+    if (!(await identity())) return;
+    const all = await getResults();
+    for (const [id, r] of Object.entries(all)) {
+      if (!r.first || r.first.sent || id.startsWith('club:')) continue;
+      const quiz = findQuiz(id);
+      if (!quiz) continue;
+      try {
+        const res = await submitScore(bookTitleFor(quiz.bookId), quiz.title, r.first.score, r.first.total);
+        if (res?.ok) await markSent(id);
+      } catch { /* try again next time */ }
+    }
+  } finally { resending = false; }
+}
+
+/** One quick retry with a random pause, so a room of players doesn't retry in lockstep. */
+export async function submitScoreWithRetry(book: string, set: string, score: number, total: number) {
+  try { const r = await submitScore(book, set, score, total); if (r?.ok || r?.reason === 'guest') return r; } catch { /* retry below */ }
+  await new Promise((ok) => setTimeout(ok, 1500 + Math.random() * 3500));
+  return submitScore(book, set, score, total);
 }
 
 export async function fetchLeaderboard(book: string, closes: string): Promise<Leaderboard | null> {

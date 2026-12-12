@@ -9,7 +9,7 @@ const loadRun = (id: string): Run | null => { try { return JSON.parse(localStora
 const saveRun = (id: string, r: Run) => { try { localStorage.setItem(runKey(id), JSON.stringify(r)); } catch { /* storage full or blocked */ } };
 const clearRun = (id: string) => { try { localStorage.removeItem(runKey(id)); } catch { /* ignore */ } };
 const TIMED_OUT = -1;
-import { identity, submitScore } from '../lib/clubapi';
+import { identity, resendScores, submitScoreWithRetry } from '../lib/clubapi';
 import { useCatalogue } from '../lib/catalogue';
 import { useBooks } from '../lib/hooks';
 import { go } from '../lib/router';
@@ -99,10 +99,10 @@ export function QuizPlay({ id }: { id: string }) {
     if (!me) { setRankNote('Link your membership to appear on the leaderboard.'); return; }
     const bookTitle = catalogue.find((b) => b.id === quiz!.bookId)?.title ?? quiz!.bookId;
     try {
-      const r = await submitScore(bookTitle, quiz!.title, final, total);
+      const r = await submitScoreWithRetry(bookTitle, quiz!.title, final, total);
       if (r?.ok) { await markSent(quiz!.id); setRankNote('Your score is on the leaderboard.'); }
-      else setRankNote("Your score is saved here. It couldn't reach the leaderboard just now.");
-    } catch { setRankNote("Your score is saved here. It couldn't reach the leaderboard just now."); }
+      else { setRankNote("Your score is saved. We'll send it to the leaderboard as soon as we can."); setTimeout(resendScores, 20000); }
+    } catch { setRankNote("Your score is saved. We'll send it to the leaderboard as soon as we can."); setTimeout(resendScores, 20000); }
   }
 
   return (
