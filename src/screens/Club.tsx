@@ -14,7 +14,7 @@ import { QUESTION_SECONDS, useQuizzes } from '../lib/quiz';
 import { Progress, pct } from '../components';
 import { useClub } from '../lib/leagueclub';
 import { ClubSpaceSection } from '../components-clubspace';
-import { useClubsOn } from '../lib/clubspace';
+import { useClubsOn, useHomeClub } from '../lib/clubspace';
 import { MyClubCard } from '../components-myclub';
 import { SwapCard } from '../components-swap';
 
@@ -31,9 +31,7 @@ export function Club() {
   const { sets, results } = useQuizzes(current?.id);
   const progress = mine?.progress ?? 0;
   const clubsOn = useClubsOn();
-  const inClub = !!club && clubsOn;
-  const [showNouveau, setShowNouveau] = useState(false);
-  const nouveauOpen = !inClub || showNouveau;
+  const { inClub, showNouveau: nouveauOpen } = useHomeClub();
 
   return (
     <div class="page">
@@ -41,17 +39,10 @@ export function Club() {
       <h1 class="h1">Club</h1>
       {inClub && <section class="section" style={{ marginTop: 0 }}><ClubSpaceSection club={club!} /></section>}
       {club && !clubsOn && <section class="section" style={{ marginTop: 0 }}><MyClubCard club={club} /></section>}
-      {inClub && current && (
-        <section class="section">
-          <div class="card nv-collapse">
-            <div style={{ width: 44, flex: 'none' }}><Cover title={current.title} author={current.author} url={current.coverUrl} /></div>
-            <div style={{ minWidth: 0, flex: 1 }}><p class="small" style={{ margin: 0 }}>Also reading with Nouveau?</p><p class="h3" style={{ marginTop: 2 }}>{current.title}</p></div>
-            <button class="btn btn-sm btn-ghost" aria-expanded={showNouveau} onClick={() => setShowNouveau(!showNouveau)}>{showNouveau ? 'Hide' : 'Show'}</button>
-          </div>
-        </section>
+      {inClub && nouveauOpen && (
+        <div class="follow-divider section"><img src="brand/nouveau-icon-small.svg" alt="" width="16" height="16" /><span class="eyebrow" style={{ margin: 0 }}>Also following Nouveau</span></div>
       )}
-
-      {current && (!inClub || showNouveau) && (
+      {current && nouveauOpen && (
         <>
           <a class="card section" href={`#/club/${current.id}`} style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
             <div style={{ width: 64, flex: 'none' }}><Cover title={current.title} author={current.author} url={current.coverUrl} /></div>
@@ -157,12 +148,14 @@ export function Club() {
           </div>
         </section>
       )}
-      {member?.status === 'waitlist' && (
+      {member?.status === 'waitlist' && nouveauOpen && (
         <section class="section">
           <div class="notice"><p class="h3">You're on the waitlist</p><p class="text" style={{ marginTop: 4 }}>Your confirmation email arrives within 3 days of signing up. Start reading in the meantime.</p></div>
         </section>
       )}
-      <p class="small" style={{ marginTop: 28 }}><a class="link" href={SITE_URL} target="_blank" rel="noopener">experiencenouveau.com</a></p>
+      {inClub && !nouveauOpen
+        ? <p class="small powered" style={{ marginTop: 28 }}><img src="brand/nouveau-icon-small.svg" alt="" width="14" height="14" /> Powered by Nouveau</p>
+        : <p class="small" style={{ marginTop: 28 }}><a class="link" href={SITE_URL} target="_blank" rel="noopener">experiencenouveau.com</a></p>}
 
       <FooterIcon />
       {adding && current && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={current.id} presetTitle={current.title} presetAuthor={current.author} coverUrl={current.coverUrl} preferElsewhere />}

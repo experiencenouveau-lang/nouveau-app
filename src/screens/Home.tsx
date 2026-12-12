@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { Book, dayKey } from '../lib/db';
 import { useBooks, useDisplayName, useLog, useMember } from '../lib/hooks';
-import { formatDate, nextSession, planStatus, sessionTimeLabel, useCatalogue } from '../lib/catalogue';
+import { formatDate, nextSession, planStatus, sessionTimeLabel, todayIso, useCatalogue } from '../lib/catalogue';
 import { chapterFor } from '../lib/clubapi';
-import { useClub } from '../lib/leagueclub';
+import { clubBookId, matchesClubBook, onAccent, useClubSpace, useHomeClub } from '../lib/clubspace';
 import { GUIDE_URL, inIosBrowser } from '../lib/member';
 import { STAGING } from '../lib/track';
 import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
@@ -34,8 +34,17 @@ export function Home() {
   const log = useLog();
   const name = useDisplayName();
   const member = useMember();
-  const club = useClub();
-  const { catalogue, current: month } = useCatalogue();
+  const { club, inClub, showNouveau } = useHomeClub();
+  const space = useClubSpace(club?.code);
+  const { catalogue: all, current: nvMonth } = useCatalogue();
+  // Nouveau is the default club; in a League club its book and sessions show only to members who follow Nouveau.
+  const month = showNouveau ? nvMonth : null;
+  const catalogue = showNouveau ? all : [];
+  const cBook = inClub ? space?.book ?? null : null;
+  const cId = cBook?.id ? clubBookId(space!.club.code, cBook.id) : '';
+  const cMine = cBook && (books ?? []).find((b) => b.catalogueId === cId || matchesClubBook(cId, b.title));
+  const today = todayIso();
+  const cEvent = inClub ? (space?.events ?? []).filter((e) => e.date >= today)[0] : undefined;
   const [updating, setUpdating] = useState<Book | null>(null);
   const [installTip, setInstallTip] = useState(() => { try { return !STAGING && inIosBrowser() && !localStorage.getItem('nv_install_tip'); } catch { return false; } });
   const hideTip = () => { setInstallTip(false); try { localStorage.setItem('nv_install_tip', '1'); } catch { /* storage blocked */ } };
@@ -55,9 +64,9 @@ export function Home() {
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <p class="eyebrow">{greeting()}{name ? `, ${name}` : ''}</p>
       <h1 class="h1">Your <span class="accent underline">reading</span></h1>
-      {(member || club) && <div class="member-line">
-        {member && <><span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span><span class="tag">{chapterFor(member.city)?.city ?? 'Online'}</span></>}
-        {club && <a class="tag" href="#/club">{club.name}</a>}
+      {((member && showNouveau) || club) && <div class="member-line">
+        {club && <a class="tag" href="#/club" style={space?.club.accent ? { background: space.club.accent, color: onAccent(space.club.accent) } : undefined}>{club.name}</a>}
+        {member && showNouveau && <><span class="tag">{member.pioneer ? 'Pioneer' : member.status === 'member' ? 'Member' : 'Waitlist'}</span><span class="tag">{chapterFor(member.city)?.city ?? 'Online'}</span></>}
       </div>}
 
       {installTip && (
@@ -94,9 +103,10 @@ export function Home() {
           ) : (
             <div class="empty section">
               <p class="h3">Nothing on your desk yet</p>
-              <p class="text">Start this month's book, or add one of your own.</p>
+              <p class="text">{inClub && !cBook ? "Your club's book appears here once your host sets it. Add one of your own meanwhile." : "Start this month's book, or add one of your own."}</p>
               <div class="row" style={{ justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-                {month && <a class="btn btn-sm" href={`#/club/${month.id}`}>Start {month.title.length > 28 ? "this month's book" : month.title}</a>}
+                {cBook && <a class="btn btn-sm" href="#/club">Start {cBook.title.length > 28 ? "this month's book" : cBook.title}</a>}
+                {!cBook && month && <a class="btn btn-sm" href={`#/club/${month.id}`}>Start {month.title.length > 28 ? "this month's book" : month.title}</a>}
                 <a class="btn btn-ghost btn-sm" href="#/library/mine">My books</a>
               </div>
             </div>
@@ -119,6 +129,30 @@ export function Home() {
         </div>
 
         <div class="col-side">
+          {cBook && (
+            <section class="section">
+              <p class="eyebrow">This month at {club!.name}</p>
+              <a class="card" href="#/club" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+                <div style={{ width: 64, flex: 'none' }}><Cover title={cBook.title} author={cBook.author} url={cBook.cover || undefined} /></div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <p class="h3">{cBook.title}</p>
+                  {cBook.author && <p class="small" style={{ margin: '2px 0 0' }}>{cBook.author}</p>}
+                  {cMine && <div style={{ marginTop: 10 }}><Progress value={cMine.progress} /></div>}
+                  {cBook.ends && <p class="small" style={{ marginTop: 8 }}>Until {formatDate(cBook.ends)}</p>}
+                </div>
+              </a>
+            </section>
+          )}
+          {cEvent && (
+            <section class="section">
+              <p class="eyebrow">Next club event</p>
+              <a class="card" href="#/club" style={{ display: 'block' }}>
+                <span class="tag">{formatDate(cEvent.date)}</span>
+                <p class="h3" style={{ marginTop: 10 }}>{cEvent.title}</p>
+                {cEvent.time && <p class="small" style={{ marginTop: 2 }}>{cEvent.time}</p>}
+              </a>
+            </section>
+          )}
           {month && (
             <section class="section">
               <p class="eyebrow">This month at Nouveau</p>

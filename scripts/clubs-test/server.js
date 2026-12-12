@@ -15,7 +15,9 @@ P({type:'clubjoin',code:code2,device:'c'.repeat(32),name:'Kofi'});
 P({type:'clubprogress',code:code2,device:'c'.repeat(32),name:'Kofi',bookId:bk2,progress:.3});
 const today=new Date().toISOString().slice(0,10);
 P({type:'clubevent',host:host2,event:{date:new Date(Date.now()+3*864e5).toISOString().slice(0,10),title:'Friday read-along',time:'7 PM',venue:'Jamestown Café, Accra'}});
-fs.writeFileSync('/tmp/codes.json',JSON.stringify({code:lt.d[1][12],host:lt.d[1][16],code2,host2}));
+// a Nouveau member (website sign-up) for the follow-Nouveau switch
+book.sheets[0].d=[["Timestamp","First name","Email","City","Pioneer","Source","Welcome sent","Confirmation sent","Day 2 sent","App key"],[new Date(),'Tobi','tobi@x.com','Abuja','No','','x','x','x','ab'.repeat(16)]];
+fs.writeFileSync('/tmp/codes.json',JSON.stringify({code:lt.d[1][12],host:lt.d[1][16],code2,host2,memberKey:'ab'.repeat(16)}));
 const DIST='/home/claude/nouveau-app/dist';
 http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x');

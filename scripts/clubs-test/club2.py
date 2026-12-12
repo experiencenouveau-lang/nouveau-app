@@ -36,7 +36,7 @@ with sync_playwright() as p:
     body=mp.inner_text('body')
     ok('Jamestown' in body, 'member sees the venue')
     ok('Add the book to unlock' in body, 'locked quiz says Add the book to unlock')
-    ok(mp.locator('text=Also reading with Nouveau?').count()>0 and 'Clubhouse' not in body, "Nouveau's section folded to one card")
+    ok('Clubhouse' not in body and 'Baba Segi' not in body, "no Nouveau book or sessions for a club member")
     ok(body.count('Leaderboard')+body.count('leaderboard')<=2, 'no second leaderboard')
     ink=mp.evaluate("getComputedStyle(document.querySelector('.club-space .btn:not(.btn-ghost)')).color"); ok(ink in ('rgb(27, 33, 80)',), 'button text is dark on the gold club colour ('+ink+')')
     ok(mp.locator('text=Open League').count()>0, 'Open League on the Club tab')

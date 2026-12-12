@@ -86,6 +86,8 @@ export function Host({ initial }: { initial?: string }) {
       <ClubHeader club={{ ...view.club, joined: view.members.length }} />
       <Setup view={view} setToast={setToast} />
       <BookForm view={view} busy={busy} act={act} />
+      {view.book && <NextBook view={view} busy={busy} act={act} />}
+      {(view.past ?? []).length > 0 && <PastReads view={view} />}
       <Events view={view} busy={busy} act={act} />
       <Quizzes view={view} busy={busy} act={act} />
       <Members view={view} busy={busy} act={act} />
@@ -193,7 +195,7 @@ function BookForm({ view, busy, act }: Props) {
         {b && mode === 'new' && <button class="btn btn-sm btn-ghost" onClick={() => { setMode('edit'); setF(init); }}>Cancel</button>}
       </div>
       <div class="card">
-        <p class="small" style={{ margin: 0 }}>{mode === 'new' && b ? 'A new book starts a new month: fresh progress, quizzes and leaderboard.' : 'Set the details only. Members add their own copy (ebook, audiobook or print), so no book files are shared.'}</p>
+        <p class="small" style={{ margin: 0 }}>{mode === 'new' && b ? 'A new book starts a new month: fresh progress, quizzes and leaderboard. This book moves to your past reads.' : 'Set the details only. Members add their own copy (ebook, audiobook or print), so no book files are shared.'}</p>
         <div class="field"><label for="bt">Title</label><input id="bt" class="input" maxLength={120} value={f.bookTitle} onInput={up('bookTitle')} /></div>
         <div class="field"><label for="ba">Author</label><input id="ba" class="input" maxLength={80} value={f.bookAuthor} onInput={up('bookAuthor')} /></div>
         <div class="row" style={{ gap: 12 }}>
@@ -208,6 +210,74 @@ function BookForm({ view, busy, act }: Props) {
           {dirty && <span class="small">Unsaved changes</span>}
         </div>
       </div>
+    </section>
+  );
+}
+
+/** The book after this one. It starts by itself on its start date, or when this month's book ends. */
+function NextBook({ view, busy, act }: Props) {
+  const n = view.next ?? null;
+  const init = { title: n?.title ?? '', author: n?.author ?? '', cover: n?.cover ?? '', starts: n?.starts ?? '', ends: n?.ends ?? '' };
+  const [f, setF] = useState(init);
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState<'start' | 'remove' | null>(null);
+  useEffect(() => { setF(init); setEditing(false); }, [n?.id, n?.title, n?.starts]);
+  const dirty = JSON.stringify(f) !== JSON.stringify(init);
+  useUnsaved(editing && dirty);
+  const up = (k: keyof typeof f) => (e: Event) => setF({ ...f, [k]: (e.target as HTMLInputElement).value });
+  const today = todayIso();
+  const datesBad = !!(f.starts && f.ends && f.ends < f.starts);
+  const when = n ? (n.starts ? `Starts by itself on ${formatDate(n.starts)}.` : view.book?.ends ? `Starts by itself after ${formatDate(view.book.ends)}, when this book ends.` : 'Set an end date for this month\'s book, or a start date here, and it starts by itself.') : '';
+  return (
+    <section id="host-next" class="section">
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Up next</p>
+        {n && !editing && <button class="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>Edit</button>}
+        {!n && !editing && <button class="btn btn-sm btn-ghost" onClick={() => setEditing(true)}>Add the next book</button>}
+      </div>
+      {!editing && n && (
+        <div class="card">
+          <p class="h3">{n.title}</p>
+          {n.author && <p class="small" style={{ margin: '2px 0 0' }}>{n.author}</p>}
+          <p class="small" style={{ marginTop: 10 }}>{when} Members see it as up next on the Club tab.</p>
+          <div class="actions" style={{ justifyContent: 'flex-start' }}>
+            <button class="btn btn-sm" disabled={busy} onClick={() => setConfirm('start')}>Start it now</button>
+            <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirm('remove')}>Remove</button>
+          </div>
+        </div>
+      )}
+      {!editing && !n && <div class="card"><p class="text">Line up next month's book so your club moves straight on to it. It starts by itself, and this month's book goes to your past reads.</p></div>}
+      {editing && (
+        <div class="card">
+          <div class="field" style={{ marginTop: 0 }}><label for="nt">Title</label><input id="nt" class="input" maxLength={120} value={f.title} onInput={up('title')} /></div>
+          <div class="field"><label for="na">Author</label><input id="na" class="input" maxLength={80} value={f.author} onInput={up('author')} /></div>
+          <div class="row" style={{ gap: 12 }}>
+            <div class="field" style={{ flex: 1 }}><label for="ns">Starts</label><input id="ns" type="date" class="input" min={today} value={f.starts} onInput={up('starts')} /></div>
+            <div class="field" style={{ flex: 1 }}><label for="ne">Ends</label><input id="ne" type="date" class="input" min={f.starts || today} value={f.ends} onInput={up('ends')} /></div>
+          </div>
+          {datesBad && <p class="small" style={{ color: '#B4441A', marginTop: 8 }}>The end date is before the start date.</p>}
+          <p class="small" style={{ marginTop: 8 }}>No start date? It starts the day after this month's book ends.</p>
+          <div class="field"><label for="nc">Cover image link (optional)</label><input id="nc" class="input" inputMode="url" placeholder="https://" value={f.cover} onInput={up('cover')} /></div>
+          <div class="actions" style={{ justifyContent: 'flex-start', alignItems: 'center' }}>
+            <button class="btn btn-sm" disabled={busy || !f.title.trim() || datesBad || (!!n && !dirty)} onClick={async () => { if (await act({ type: 'clubsave', fields: { next: f } }, n ? 'Up next saved' : 'Next book lined up')) setEditing(false); }}>{n ? 'Save' : 'Line it up'}</button>
+            <button class="btn btn-sm btn-ghost" onClick={() => { setF(init); setEditing(false); }}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {confirm === 'start' && n && <ConfirmSheet title={`Start ${n.title} now?`} text={`${view.book?.title ?? "This month's book"} moves to your past reads. Progress, quizzes and the club leaderboard start fresh for ${n.title}.`} action="Start now" onClose={() => setConfirm(null)} onConfirm={async () => { setConfirm(null); await act({ type: 'clubsave', fields: { startNext: true } }, `${n.title} is your book of the month`); }} />}
+      {confirm === 'remove' && n && <ConfirmSheet title={`Remove ${n.title}?`} text="It comes off up next. You can line up another book any time." action="Remove" onClose={() => setConfirm(null)} onConfirm={async () => { setConfirm(null); await act({ type: 'clubsave', fields: { next: null } }, 'Removed from up next'); }} />}
+    </section>
+  );
+}
+
+function PastReads({ view }: { view: HostView }) {
+  const past = view.past ?? [];
+  return (
+    <section class="section">
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Past reads</p><span class="small">{past.length} book{past.length === 1 ? '' : 's'}</span></div>
+      <div class="card" style={{ padding: '4px 20px' }}>
+        {past.map((b) => <div class="shelf-row"><div style={{ minWidth: 0 }}><p class="h3" style={{ fontSize: 16 }}>{b.title}</p><p class="small" style={{ margin: '2px 0 0' }}>{[b.author, [b.starts && formatDate(b.starts), b.ends && formatDate(b.ends)].filter(Boolean).join(' to ')].filter(Boolean).join(' · ')}</p></div></div>)}
+      </div>
+      <p class="small" style={{ marginTop: 8 }}>Your members see these on the Club tab and in the Library.</p>
     </section>
   );
 }

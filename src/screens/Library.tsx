@@ -7,18 +7,21 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
-import { OpenLeagueTable } from '../components-clubspace';
-import { useClubsOn } from '../lib/clubspace';
+import { OpenLeagueTable, ReadingList } from '../components-clubspace';
+import { ClubSpace, clubBookId, matchesClubBook, useClubSpace, useClubsOn, useHomeClub } from '../lib/clubspace';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
-const TABS = [
-  { id: 'nouveau', label: 'Nouveau' },
-  { id: 'league', label: 'League' },
-  { id: 'mine', label: 'My books' },
-];
-
-export function Library({ tab = 'nouveau' }: { tab?: string }) {
+export function Library({ tab }: { tab?: string }) {
+  const { club, inClub, showNouveau } = useHomeClub();
+  const space = useClubSpace(club?.code);
+  // Nouveau is the default club: a League club's members see their club's shelf instead (and Nouveau's too if they follow it).
+  const TABS = [
+    ...(inClub ? [{ id: 'club', label: club!.name.length <= 14 ? club!.name : 'Our club' }] : []),
+    ...(showNouveau ? [{ id: 'nouveau', label: 'Nouveau' }] : []),
+    { id: 'league', label: 'League' },
+    { id: 'mine', label: 'My books' },
+  ];
   const books = useBooks();
   const myClub = useClub();
   const [adding, setAdding] = useState(false);
@@ -26,7 +29,7 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
   const { catalogue, league } = useCatalogue();
   const clubsOn = useClubsOn();
   const cupStarted = league.some((c) => c.points > 0);
-  const active = TABS.some((t) => t.id === tab) ? tab : 'nouveau';
+  const active = tab && TABS.some((t) => t.id === tab) ? tab : TABS[0].id;
 
   return (
     <div class="page-wide">
@@ -43,6 +46,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
       </div>
 
       <div class="section" style={{ marginTop: 28 }}>
+        {active === 'club' && club && <ClubShelf space={space} />}
+
         {active === 'nouveau' && (<>
           <p class="eyebrow">Books of the month</p>
           <div class="grid-books">
@@ -132,5 +137,30 @@ function ClubCodeForm() {
         <button class="btn" type="submit" disabled={!CODE_RE.test(clean)}>Join club</button>
       </div>
     </form>
+  );
+}
+
+/** A club member's shelf: this month's book, the book up next and everything the club has read. */
+function ClubShelf({ space }: { space: ClubSpace | null }) {
+  const books = useBooks();
+  if (!space) return <p class="text">Loading your club's shelf…</p>;
+  const b = space.book, id = b?.id ? clubBookId(space.club.code, b.id) : '';
+  const mine = b && books?.find((x) => x.catalogueId === id || matchesClubBook(id, x.title));
+  return (
+    <>
+      <p class="eyebrow">Book of the month</p>
+      {b ? (
+        <a class="card" href="#/club" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+          <div style={{ width: 64, flex: 'none' }}><Cover title={b.title} author={b.author} url={b.cover || undefined} /></div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <p class="h3">{b.title}</p>
+            {b.author && <p class="small" style={{ margin: '2px 0 0' }}>{b.author}</p>}
+            {mine && <div style={{ marginTop: 10 }}><Progress value={mine.progress} /></div>}
+          </div>
+        </a>
+      ) : <div class="card"><p class="text">Your host hasn't set this month's book yet.</p></div>}
+      <ReadingList space={space} />
+      {!space.next && !(space.past ?? []).length && <p class="small" style={{ marginTop: 28 }}>Books your club reads will build up here.</p>}
+    </>
   );
 }

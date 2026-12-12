@@ -2,7 +2,7 @@
 // events, quizzes and club leaderboard. Members never share book files: each adds their own copy.
 import { useEffect, useState } from 'preact/hooks';
 import { MyClub, shareClub, deviceId } from './lib/leagueclub';
-import { ClubBrand, ClubSpace, clubBookId, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
+import { ClubBook, ClubBrand, ClubSpace, clubBookId, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
 import { useBooks, useMember } from './lib/hooks';
 import { getSettings } from './lib/db';
 import { AddBookSheet, Cover, Progress, Toast, pct } from './components';
@@ -106,6 +106,8 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
         )}
       </section>
 
+      {space && <ReadingList space={space} pastLimit={3} />}
+
       {events.length > 0 && (
         <section class="section">
           <p class="eyebrow">Club events</p>
@@ -203,3 +205,48 @@ export function OpenLeagueTable({ myName, limit }: { myName?: string; limit?: nu
     </section>
   );
 }
+
+/** When the next book starts: its own date, or when the current one ends. */
+export function nextStartLabel(next: ClubBook, current: ClubBook | null) {
+  if (next.starts) return `Starts ${formatDate(next.starts)}`;
+  if (current?.ends) return `Starts after ${formatDate(current.ends)}`;
+  return 'Coming soon';
+}
+
+/** The club's reading list beyond this month: the up-next book and the books already read. */
+export function ReadingList({ space, pastLimit }: { space: ClubSpace; pastLimit?: number }) {
+  const next = space.next ?? null, past = space.past ?? [];
+  if (!next && !past.length) return null;
+  const shown = pastLimit ? past.slice(0, pastLimit) : past;
+  return (
+    <>
+      {next && (
+        <section class="section">
+          <p class="eyebrow">Up next</p>
+          <div class="card" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+            <div style={{ width: 52, flex: 'none' }}><Cover title={next.title} author={next.author} url={next.cover || undefined} /></div>
+            <div style={{ minWidth: 0 }}>
+              <span class="tag club-tag">{nextStartLabel(next, space.book)}</span>
+              <p class="h3" style={{ marginTop: 8 }}>{next.title}</p>
+              {next.author && <p class="small" style={{ margin: '2px 0 0' }}>{next.author}</p>}
+            </div>
+          </div>
+        </section>
+      )}
+      {past.length > 0 && (
+        <section class="section">
+          <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Past reads</p>{pastLimit && past.length > pastLimit ? <a class="link" href="#/library/club">See all {past.length}</a> : <span class="small">{past.length} book{past.length === 1 ? '' : 's'}</span>}</div>
+          <div class="card" style={{ padding: '4px 20px' }}>
+            {shown.map((b) => (
+              <div class="shelf-row">
+                <div class="cover-sm"><Cover title={b.title} author={b.author} url={b.cover || undefined} /></div>
+                <div style={{ minWidth: 0 }}><p class="h3" style={{ fontSize: 16 }}>{b.title}</p><p class="small" style={{ margin: '2px 0 0' }}>{[b.author, b.ends && formatMonth(b.ends)].filter(Boolean).join(' · ')}</p></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+const formatMonth = (iso: string) => { const d = new Date(iso + 'T12:00:00'); return isNaN(+d) ? '' : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); };

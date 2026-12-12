@@ -10,7 +10,7 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
-import { useClubsOn, useHostCode } from '../lib/clubspace';
+import { useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
@@ -21,6 +21,7 @@ export function Settings() {
   const [toast, setToast] = useState('');
   const [confirming, setConfirming] = useState<'clear' | 'unlink' | 'leave' | null>(null);
   const club = useClub();
+  const { inClub, canFollow } = useHomeClub();
   const books = useBooks();
   const member = useMember();
   useEffect(() => { getSettings().then((x) => { setS(x); setNameDraft(x.name ?? ''); }); }, []);
@@ -49,6 +50,20 @@ export function Settings() {
   }
 
   const signupName = member?.firstName;
+  const clubSection = club && (
+        <section class="section">
+          <p class="eyebrow">League club</p>
+          <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
+          {canFollow && (
+            <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
+              <input type="checkbox" checked={!!s.followNouveau} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ followNouveau: on }); setToast(on ? "Nouveau's books and events are back" : `Showing only ${club.name}`); }} />
+              <span><span class="h3" style={{ display: 'block' }}>Also follow Nouveau</span>
+                <span class="small">Show Nouveau's book of the month, sessions and events below your club's. Your club stays first.</span></span>
+            </label>
+          )}
+        </section>
+  );
   const overriding = !!s.name && !!signupName && s.name !== signupName;
 
   return (
@@ -56,14 +71,15 @@ export function Settings() {
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <h1 class="h1">Settings</h1>
 
+      {inClub && clubSection}
       <section class="section">
-        <p class="eyebrow">Membership</p>
+        <p class="eyebrow">{inClub ? 'Nouveau membership' : 'Membership'}</p>
         {member ? (
           <PassportPage member={member} name={s.name?.trim() || member.firstName} books={books} onUnlink={() => setConfirming('unlink')}
             note={member.sample ? (STAGING ? 'Testing copy' : 'Preview sample') : undefined} />
         ) : (
           <div class="card">
-            <p class="h3">Link your membership</p>
+            <p class="h3">{inClub ? 'Also a Nouveau member?' : 'Link your membership'}</p>
             <p class="text" style={{ marginTop: 4 }}>Signed up on the website? We'll email you a 6-digit code that brings in your name, city and membership.</p>
             <LinkMembership />
             <p class="small" style={{ marginTop: 14 }}>Already signed in on another device? <a class="link" href="#/pair">Link with another device</a></p>
@@ -72,14 +88,9 @@ export function Settings() {
       </section>
 
       {member && !member.sample && !STAGING && <section class="section"><p class="eyebrow">Your devices</p><DevicesCard /></section>}
+      {!inClub && clubSection}
 
 
-      {club && (
-        <section class="section">
-          <p class="eyebrow">League club</p>
-          <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
-        </section>
-      )}
 
       <section class="section">
         <p class="eyebrow">Name in the app</p>

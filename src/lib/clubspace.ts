@@ -6,7 +6,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { get, set, del, createStore } from 'idb-keyval';
 import { API_URL } from './member';
 import { STAGING } from './track';
-import { deviceId, getClub } from './leagueclub';
+import { deviceId, getClub, useClub } from './leagueclub';
+import { useMember, useSettings } from './hooks';
 import { parseSheetQuizzes, QuizSet, setClubQuizzes } from './quiz';
 import type { Book } from './db';
 import { useCatalogue } from './catalogue';
@@ -21,6 +22,15 @@ export const CLUBS_ON = true;
 /** Clubs show only when this build has them and the sheet has "Clubs live" = Yes (or a testing stand-in is set). */
 export function useClubsOn() { const { clubsLive } = useCatalogue(); return CLUBS_ON && (clubsLive || !!window.CLUBS_API_URL); }
 
+/** Nouveau is everyone's default club. In a League club, the club replaces Nouveau's book, sessions and events;
+ *  a linked Nouveau member can switch "Also follow Nouveau" on in Settings. The League stays Nouveau's in every case. */
+export function useHomeClub() {
+  const club = useClub(), on = useClubsOn(), member = useMember(), s = useSettings();
+  const inClub = !!club && on;
+  const canFollow = inClub && !!member && !member.sample;
+  return { club: inClub ? club : null, inClub, canFollow, showNouveau: !inClub || (canFollow && !!s?.followNouveau) };
+}
+
 export const HOST_RE = /^[A-HJ-NP-Z2-9]{12}$/;
 export const ACCENTS: { hex: string; name: string }[] = [
   { hex: '#28326F', name: 'Navy' }, { hex: '#E07A2E', name: 'Orange' }, { hex: '#44A8DE', name: 'Sky' }, { hex: '#18735D', name: 'Green' },
@@ -32,8 +42,8 @@ export interface ClubBook { id: string; title: string; author: string; cover: st
 export interface ClubEventItem { id: string; date: string; time: string; title: string; venue: string; details: string; link: string; membersOnly?: boolean }
 export interface ClubRank { rank: number; name: string; score: number; total: number; sets: number; keyHash: string }
 interface QuizRow { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }
-export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[] }
-export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
+export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[] }
+export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
   quizSets: { set: string; unlock: string; questions: number; shared: boolean; from: string; items: { q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string }[] }[];
   members: { id: string; name: string; joined: number; progress: number | null; updated: number | null }[] }
 export interface OpenRow { rank: number; name: string; city: string; country: string; accent: string; logo: string; readers: number; quizzes: number; events: number; points: number; joined: number; nouveau?: boolean }
