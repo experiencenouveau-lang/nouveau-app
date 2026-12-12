@@ -1,6 +1,6 @@
 // "About this book": synopsis, first published, pages and subjects. Nouveau's own text (sheet) wins;
 // otherwise the first reader's app looks the book up on Open Library and shares it through the sign-up script.
-import { API_URL } from './member';
+import { API_URL, getMember } from './member';
 import { bookKey } from './reviews';
 
 export interface Insight { synopsis: string; year: string; pages: number; subjects: string[]; source: string; edited?: boolean }
@@ -58,6 +58,8 @@ async function fromOpenLibrary(title: string, author: string): Promise<Omit<Insi
 }
 
 const cacheKey = (k: string) => `nv_ins_${k}`;
+/** Only linked members' apps fill the shared summary cache (the script rejects others). */
+async function memberKey() { const m = await getMember(); return m && !m.sample ? m.key : ''; }
 function cached(k: string): Insight | null | undefined {
   try {
     const raw = localStorage.getItem(cacheKey(k)); if (!raw) return undefined;
@@ -80,7 +82,7 @@ export async function getInsight(title: string, author: string): Promise<Insight
   if (!found || (!found.synopsis && !found.pages && !found.subjects.length)) { const v = shared?.insight ?? null; remember(k, v); return v; }
   const mine: Insight = { ...found, source: 'Open Library' };
   try {
-    const saved = await (await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'insight', title, author, ...found }) })).json();
+    const saved = await (await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'insight', title, author, ...found, key: await memberKey() }) })).json();
     if (saved?.ok) { remember(k, saved.insight); return saved.insight; }
   } catch { /* keep the local result */ }
   remember(k, mine);

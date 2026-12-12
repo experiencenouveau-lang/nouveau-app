@@ -35,6 +35,7 @@ export async function postReview(title: string, author: string, rating: number, 
   };
   const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   const j = await res.json();
+  if (j?.reason === 'members only') throw new Error('members only');
   trackEvent(rating ? 'review_posted' : 'review_removed', `${rating}${text.trim() ? '+text' : ''}`);
   return j.ok ? j : null;
 }
