@@ -34,8 +34,9 @@ export function Settings() {
   async function clearAll() {
     setConfirming(null);
     if (club) leaveClub();
-    indexedDB.deleteDatabase('nouveau');
-    indexedDB.deleteDatabase('nouveau-member');
+    // Every store the app keeps on this device (books, membership and club, quiz results, club spaces and host access).
+    for (const db of ['nouveau', 'nouveau-member', 'nouveau-quiz', 'nouveau-clubs']) indexedDB.deleteDatabase(db);
+    try { localStorage.clear(); } catch { /* storage blocked */ }
     setToast('All data cleared');
     setTimeout(() => { location.hash = '#/'; location.reload(); }, 800);
   }

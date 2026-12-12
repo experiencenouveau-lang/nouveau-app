@@ -488,3 +488,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .swap-card .actions { margin-top: 16px; gap: 12px; align-items: center; }
 @media (max-width: 420px) { .swap-pair { grid-template-columns: 1fr; } }
 .page.listen { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+
+/* Side-by-side fields share the row instead of overflowing it (inputs have a wide intrinsic width). */
+.row > .field { min-width: 0; }
+.field > .input { width: 100%; min-width: 0; box-sizing: border-box; }
