@@ -50,10 +50,10 @@ export async function refreshMember() {
 }
 
 /** Signs in with the 6-digit code from the link email (works inside the home-screen app, which can't receive links). */
-export async function verifyCode(email: string, code: string): Promise<Member | 'wrong' | 'expired' | null> {
+export async function verifyCode(email: string, code: string): Promise<Member | 'wrong' | 'expired' | 'locked' | null> {
   const r = await api<{ ok: boolean; reason?: string; key?: string; firstName: string; city: string; pioneer: boolean; status: 'member' | 'waitlist'; since?: string }>(
     { action: 'verify', email: email.trim().toLowerCase(), code: code.replace(/\D/g, '') });
-  if (!r.ok || !r.key) return r.reason === 'wrong' ? 'wrong' : r.reason === 'expired' ? 'expired' : null;
+  if (!r.ok || !r.key) return r.reason === 'wrong' ? 'wrong' : r.reason === 'expired' ? 'expired' : r.reason === 'locked' ? 'locked' : null;
   const m: Member = { key: r.key, firstName: r.firstName, city: r.city, pioneer: r.pioneer, status: r.status, since: r.since, linkedAt: Date.now() };
   await saveMember(m);
   return m;

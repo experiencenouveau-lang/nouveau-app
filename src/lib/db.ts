@@ -42,7 +42,8 @@ export interface Settings {
   readerHintSeen?: boolean;
   pageFlip?: boolean;          // page-turn effect, on unless turned off
   reminders?: { days: number[]; time: string; minutes: number; inApp: boolean };
-  ttsVoice?: string;           // read-aloud voice on this device (voices differ by device, so not synced)
+  ttsVoice?: string;
+  shareStats?: boolean;         // opt-in anonymous reading stats (off by default)           // read-aloud voice on this device (voices differ by device, so not synced)
 }
 
 export const defaultSettings: Settings = { fontSize: 100, theme: 'light' };

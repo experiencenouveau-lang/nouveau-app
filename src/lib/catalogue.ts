@@ -179,6 +179,12 @@ export async function initCatalogue() {
   } catch { /* offline or blocked by the host: keep bundled or cached content */ }
 }
 
+/** The title the sheet uses for a catalogue book id (falls back to the id). */
+/** Id of Nouveau's current book of the month, if any. */
+export const currentBookId = () => catalogue.find((b) => b.current)?.id;
+
+export const bookTitleFor = (id: string) => catalogue.find((b) => b.id === id)?.title ?? id;
+
 export function useCatalogue() {
   const [, tick] = useState(0);
   useEffect(() => { const l = () => tick((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);

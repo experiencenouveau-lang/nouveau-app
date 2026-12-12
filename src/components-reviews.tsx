@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { BookReviews, MAX_REVIEW, fetchReviews, postReview } from './lib/reviews';
-import { useDisplayName } from './lib/hooks';
+import { useDisplayName, useMember } from './lib/hooks';
+import { STAGING } from './lib/track';
 
 function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return (
@@ -13,6 +14,8 @@ function Stars({ value, size = 16 }: { value: number; size?: number }) {
 /** Rating and short reviews for a book: the average, your own, and what other readers said. */
 export function ReviewsCard({ title, author }: { title: string; author: string }) {
   const name = useDisplayName();
+  const member = useMember();
+  const canReview = STAGING || (!!member && !member.sample);   // live reviews come from linked members (spam protection)
   const [data, setData] = useState<BookReviews | null | undefined>(undefined);
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
@@ -76,7 +79,11 @@ export function ReviewsCard({ title, author }: { title: string; author: string }
         </div>
       )}
 
-      {showForm && (
+      {showForm && !canReview && member !== undefined && (
+        <div class="card review-form"><p class="small" style={{ margin: 0 }}>Members can rate and review books. <a class="link" href="#/settings">Link your membership</a> to add yours.</p></div>
+      )}
+
+      {showForm && canReview && (
         <form class="card review-form" onSubmit={submit}>
           <p class="small" style={{ margin: 0 }}>{data?.own ? 'Edit your review' : 'Rate this book'}</p>
           <div class="star-input" role="radiogroup" aria-label="Your rating">

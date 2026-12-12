@@ -1,0 +1,31 @@
+process.env.STRICT='1';
+const assert=require('assert'); const {ctx,book,mails}=require('./gasmock.js');
+const sh=book.sheets[0]; sh.d=[["Timestamp","First name","Email","City","Pioneer","Source","Welcome sent","Confirmation sent","Day 2 sent","App key"],[new Date(),'Amaka','amaka@x.com','Abuja','Yes','','','','','e'.repeat(32)]];
+const st=book.insertSheet('Settings'); st.d=[['Setting','Value'],['Book title','Baba Segi'],['Event name','Nouveau: The Return'],['Event date','Sat 30 Jan'],['Event time','2 to 6 PM WAT'],['Event rooms','Abuja, Lagos'],['Event venues','Abuja: Venue TBA | Lagos: Venue TBA'],['RSVP open','Yes'],['Check-in code','DOOR-2027X'],['Stats code','STATS-2027']];
+const F=p=>ctx.doPost({parameter:Object.assign({action:'rsvp'},p)});
+const P=d=>JSON.parse(ctx.doPost({parameter:{},postData:{type:'text/plain',contents:JSON.stringify(d)}}).t);
+const G=p=>JSON.parse(ctx.doGet({parameter:p}).t);
+F({name:'Amaka',email:'Amaka@x.com',room:'Abuja'}); F({name:'Kola',email:'kola@y.com',room:'Lagos'}); F({name:'Kola B',email:'kola@y.com',room:'Lagos'}); F({name:'Bad',email:'nope',room:'Abuja'});
+F({name:'Spam',email:'s@x.com',room:'Abuja',website:'http://bot'});  // honeypot handled by doPost
+const rs=book.getSheetByName('RSVPs').d; assert.equal(rs.length,3,'two RSVPs, duplicate email updated, invalid ignored');
+assert.equal(rs[1][5],'Yes'); assert.equal(rs[2][5],'No'); assert.equal(rs[2][2],'Kola B');
+const m=mails.filter(x=>x[0].subject&&/You're in|ticket again/.test(x[0].subject)); assert.equal(m.length,3); assert(m[2][0].subject.startsWith('Your ticket again'));
+const pub=G({action:'event'}); assert.equal(pub.event.going.Abuja,1); assert(!JSON.stringify(pub).includes('@'),'no emails public');
+assert.equal(P({type:'checkin',code:'wrong',op:'list'}).ok,false);
+let r=P({type:'checkin',code:'DOOR-2027X',op:'list'}); assert.equal(r.list.length,2); assert(!JSON.stringify(r).includes('@'),'door list has no emails');
+r=P({type:'checkin',code:'DOOR-2027X',op:'in',ticket:rs[1][6].toLowerCase()}); assert(r.list.find(x=>x.name==='Amaka').in);
+r=P({type:'checkin',code:'DOOR-2027X',op:'walkin',name:'Walk In',room:'Lagos'}); assert.equal(r.list.length,3); assert(r.list.find(x=>x.name==='Walk In').in);
+r=P({type:'checkin',code:'DOOR-2027X',op:'undo',ticket:rs[1][6]}); assert(!r.list.find(x=>x.name==='Amaka').in);
+for(let i=0;i<205;i++) P({type:'checkin',code:'guess'+i,op:'list'});
+assert.equal(P({type:'checkin',code:'DOOR-2027X',op:'list'}).ok,false,'locked after 200 wrong codes this hour (cache mock persists?)');
+// stats + summary
+const wk='2026-W50';
+P({type:'stats',reader:'1'.repeat(32),week:wk,active:true,book:'baba-segi',progress:100,quizzes:2,club:false});
+P({type:'stats',reader:'2'.repeat(32),week:wk,active:true,book:'baba-segi',progress:50,quizzes:0,club:true});
+P({type:'stats',reader:'2'.repeat(32),week:wk,active:true,book:'baba-segi',progress:75,quizzes:1,club:true});
+assert.equal(P({type:'stats',reader:'x',week:wk}).ok,false);
+assert.equal(P({type:'summary',code:'nope'}).ok,false);
+const sm=P({type:'summary',code:'STATS-2027'}); console.log(JSON.stringify(sm));
+assert.equal(sm.reading[0].readers,2); assert.equal(sm.reading[0].finished,1); assert.equal(sm.event.rooms.Lagos.walkIns,1);
+assert(!JSON.stringify(sm).includes('@'),'no emails in summary');
+console.log('EVENT OK');

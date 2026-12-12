@@ -510,3 +510,6 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .member-prog > :first-child { flex: 1; }
 .host .row > .field { min-width: 0; }
 .host input[type="date"] { width: 100%; min-width: 0; }
+/* Side-by-side fields share the row instead of overflowing it (inputs have a wide intrinsic width). */
+.row > .field { min-width: 0; }
+.field > .input { width: 100%; min-width: 0; box-sizing: border-box; }
