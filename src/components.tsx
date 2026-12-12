@@ -255,7 +255,7 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
         location.hash = '#/';
         return;
       }
-      setCodeMsg(r === 'wrong' ? "That code doesn't match. Check the email and try again." : 'That code has expired. Request a new email below.');
+      setCodeMsg(r === 'wrong' ? "That code doesn't match. Check the email and try again." : r === 'locked' ? 'Too many wrong codes today, so sign-in for this email is paused for 24 hours to keep your account safe. Email experiencenouveau@gmail.com if you need help.' : 'That code has expired. Request a new email below.');
       if (r !== 'wrong') { setState('idle'); setCode(''); }
     } catch { setCodeMsg("Couldn't reach Nouveau. Check your connection and try again."); }
     setChecking(false);
