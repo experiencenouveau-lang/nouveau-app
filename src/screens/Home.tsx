@@ -139,6 +139,7 @@ export function Home() {
               <a class="card" href="#/club" style={{ display: 'block' }}>
                 <span class="tag">{formatDate(next.date)}</span>
                 <p class="h3" style={{ marginTop: 10 }}>{next.label}</p>
+                {next.details && <p class="small" style={{ marginTop: 2, color: 'var(--navy)' }}>{next.details}</p>}
                 <p class="small" style={{ marginTop: 2 }}>{nextTime!.local}{nextTime!.wat ? ` · ${nextTime!.wat}` : ''}</p>
               </a>
             </section>
