@@ -31,7 +31,7 @@ const bundled: CatalogueBook[] = [
     current: true,
     sessions: [
       { date: '2026-12-13', label: 'Silent reading', time: '8:45 PM WAT' },
-      { date: '2026-12-20', label: 'Read-aloud day', time: '8:45 PM WAT', details: 'Chapters 16 to 20, read by Tobi, Rahma, Biebs and Tobi', link: 'https://www.clubhouse.com/i/secret-lives-of-baba-segis-wives-read-aloud/RerQvEBx' },
+      { date: '2026-12-20', label: 'Read-aloud day', time: '8:45 PM WAT', details: 'Chapters 16 to 19, read by Tobi, Rahma, Biebs and Tobi', link: 'https://www.clubhouse.com/i/secret-lives-of-baba-segis-wives-read-aloud/RerQvEBx' },
       { date: '2026-12-26', label: 'First meet' },
     ],
   },
@@ -128,7 +128,7 @@ export function mergeRemote(base: CatalogueBook[], r: RemoteContent | null | und
   if (!r?.book?.title) return base;
   const sessions: Session[] = r.sessions
     .map((s) => {
-      // "Read-aloud day (Chapters 16 to 20, read by …)": the part in brackets shows as a second line.
+      // "Read-aloud day (Chapters 16 to 19, read by …)": the part in brackets shows as a second line.
       const m = s.label.match(/^(.*?)\s*\((.+)\)\s*$/);
       return { date: parseSheetDate(s.date) ?? '', label: m ? m[1] : s.label, details: m ? m[2] : undefined,
         time: /announced/i.test(s.time) ? undefined : s.time, link: /^https:\/\//.test(s.link || '') ? s.link : undefined };
