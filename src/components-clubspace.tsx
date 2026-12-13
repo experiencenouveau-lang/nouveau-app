@@ -2,7 +2,7 @@
 // events, quizzes and club leaderboard. Members never share book files: each adds their own copy.
 import { useEffect, useState } from 'preact/hooks';
 import { MyClub, shareClub, deviceId } from './lib/leagueclub';
-import { ClubBook, ClubBrand, ClubSpace, clubBookId, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
+import { ClubBook, ClubBrand, ClubSpace, clubBookId, isOwnBooks, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
 import { useBooks, useMember } from './lib/hooks';
 import { getSettings } from './lib/db';
 import { AddBookSheet, Cover, Progress, Toast, pct } from './components';
@@ -62,7 +62,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
   useEffect(() => { deviceId().then(myHash).then(setMe); }, []);
   // Let the host see how far along the member is (once per whole-percent change).
   useEffect(() => {
-    if (!mine || !book) return;
+    if (!mine || !book || isOwnBooks(space?.club)) return;
     displayName(member?.firstName).then((n) => syncClubProgress(club.code, book.id, mine, n));
   }, [mine?.progress, bookId]);
 
@@ -77,6 +77,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
   const events = (space?.events ?? []).filter((e) => e.date >= today);
 
   const accent = brand.accent || '#28326F';
+  const own = isOwnBooks(space?.club);
   return (
     <div class="club-space" style={{ ['--club' as string]: accent, ['--club-ink' as string]: onAccent(accent) }}>
       <ClubHeader club={brand} actions={<>
@@ -84,7 +85,9 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
         <a class="btn btn-sm btn-ghost" href="#/library/league">League table</a>
       </>} />
 
-      <section class="section" style={{ marginTop: 24 }}>
+      {own && space && <OwnBooksSection space={space} me={me} />}
+
+      {!own && <section class="section" style={{ marginTop: 24 }}>
         <div class="section-head">
           <p class="eyebrow" style={{ margin: 0 }}>Book of the month</p>
           {book && !mine && <button class="btn btn-sm" onClick={() => setAdding(true)}>Start the book</button>}
@@ -104,13 +107,13 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
         ) : (
           <div class="card"><p class="h3">This month's book is coming</p><p class="text" style={{ marginTop: 4 }}>Your host will set it here.</p></div>
         )}
-      </section>
+      </section>}
 
-      {space && <ReadingList space={space} pastLimit={3} />}
+      {space && !own && <ReadingList space={space} pastLimit={3} />}
 
       {events.length > 0 && (
         <section class="section">
-          <p class="eyebrow">Club events</p>
+          <p class="eyebrow">{own ? 'Club sessions' : 'Club events'}</p>
           <div>{events.map((e) => (
             <div class="session">
               <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
@@ -122,7 +125,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
         </section>
       )}
 
-      {book && (
+      {book && !own && (
         <section class="section">
           <p class="eyebrow">Club quizzes</p>
           {sets.length ? (
@@ -146,7 +149,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
         </section>
       )}
 
-      {book && space && space.leaderboard.length > 0 && <ClubBoard space={space} me={me} />}
+      {book && !own && space && space.leaderboard.length > 0 && <ClubBoard space={space} me={me} />}
 
       <section class="section"><OpenLeagueTable myName={brand.name} limit={5} /></section>
 
@@ -250,3 +253,49 @@ export function ReadingList({ space, pastLimit }: { space: ClubSpace; pastLimit?
   );
 }
 const formatMonth = (iso: string) => { const d = new Date(iso + 'T12:00:00'); return isNaN(+d) ? '' : d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); };
+
+/** Read your own clubs: everyone reads their own book. The club shares sessions, what members are reading and the month's reading. */
+export function OwnBooksSection({ space, me, compact = false }: { space: ClubSpace; me: string; compact?: boolean }) {
+  const t = space.totals, shelf = space.shelf ?? [];
+  const hours = t ? (t.minutes >= 120 ? `${Math.round(t.minutes / 6) / 10} h` : `${t.minutes} min`) : '0 min';
+  const md = t?.month ? new Date(t.month.slice(0, 7) + '-15T12:00:00') : null;
+  const monthName = md && !isNaN(+md) ? md.toLocaleDateString('en-GB', { month: 'long' }) : 'This month';
+  return (
+    <>
+      {!compact && (
+        <section class="section" style={{ marginTop: 24 }}>
+          <div class="card" style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}><p class="h3">Read with your club</p><p class="small" style={{ marginTop: 2 }}>Any book. Time a session and it counts towards the club's month.</p></div>
+            <a class="btn btn-sm" href="#/timer">Start reading</a>
+          </div>
+        </section>
+      )}
+      <section class="section">
+        <p class="eyebrow">{monthName} together</p>
+        <div class="totals">
+          <div class="stat"><b>{hours}</b><span>read</span></div>
+          <div class="stat"><b>{t?.finished ?? 0}</b><span>book{t?.finished === 1 ? '' : 's'} finished</span></div>
+          <div class="stat"><b>{t?.reading ?? 0}</b><span>reading</span></div>
+        </div>
+      </section>
+      <section class="section">
+        <p class="eyebrow">Reading now</p>
+        {space.member === false ? <div class="card"><p class="text">Join the club to see what members are reading.</p></div>
+          : shelf.length ? (
+          <div class="card" style={{ padding: '4px 20px' }}>
+            {shelf.map((x) => (
+              <div class="reader-row">
+                <span class="reader-dot" style={{ background: 'var(--club)', color: 'var(--club-ink)' }}>{x.name.slice(0, 1).toUpperCase()}</span>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <p class="h3" style={{ fontSize: 16 }}>{x.name}{x.id === me ? ' (you)' : ''}</p>
+                  <p class="small" style={{ margin: '2px 0 0' }}>{x.title ? `${x.title}${x.author ? ' · ' + x.author : ''}` : 'Reading'}{x.minutes ? ` · ${x.minutes} min this month` : ''}</p>
+                  {x.title && x.progress > 0 && <div style={{ marginTop: 8 }}><Progress value={x.progress} /></div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : <div class="card"><p class="text">No one has shared a book yet. Start a reading session, or add the book you're reading in Library, and it shows here.</p></div>}
+      </section>
+    </>
+  );
+}

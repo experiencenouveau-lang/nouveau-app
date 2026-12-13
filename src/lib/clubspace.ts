@@ -4,6 +4,7 @@
 // they never upload or share book files: each reader adds their own copy or logs pages.
 import { useEffect, useState } from 'preact/hooks';
 import { get, set, del, createStore } from 'idb-keyval';
+import { dayKey, getBooks, getLog, getSettings } from './db';
 import { API_URL } from './member';
 import { STAGING } from './track';
 import { deviceId, getClub, useClub } from './leagueclub';
@@ -37,13 +38,17 @@ export const ACCENTS: { hex: string; name: string }[] = [
   { hex: '#B23A48', name: 'Red' }, { hex: '#7A4EAB', name: 'Purple' }, { hex: '#C9962B', name: 'Gold' }, { hex: '#2B2B2B', name: 'Charcoal' },
 ];
 
-export interface ClubBrand { code: string; name: string; city: string; country: string; tagline: string; accent: string; logo: string; visible: boolean; joined?: number; points?: number }
+export interface ClubBrand { code: string; name: string; city: string; country: string; tagline: string; accent: string; logo: string; visible: boolean; joined?: number; points?: number; format?: 'shared' | 'own'; formatSet?: boolean }
+/** "Read your own" clubs: what a member is reading and their month. */
+export interface ShelfItem { id: string; name: string; title: string; author: string; progress: number; minutes: number; finished: number }
+export interface ClubTotals { reading: number; minutes: number; finished: number; month: string }
+export const isOwnBooks = (c?: ClubBrand | null) => c?.format === 'own';
 export interface ClubBook { id: string; title: string; author: string; cover: string; starts: string; ends: string }
 export interface ClubEventItem { id: string; date: string; time: string; title: string; venue: string; details: string; link: string; membersOnly?: boolean }
 export interface ClubRank { rank: number; name: string; score: number; total: number; sets: number; keyHash: string }
 interface QuizRow { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }
-export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[] }
-export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
+export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[]; shelf?: ShelfItem[]; totals?: ClubTotals }
+export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; shelf?: ShelfItem[]; totals?: ClubTotals; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
   quizSets: { set: string; unlock: string; questions: number; shared: boolean; from: string; items: { q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string }[] }[];
   members: { id: string; name: string; joined: number; progress: number | null; updated: number | null }[] }
 export interface OpenRow { rank: number; name: string; city: string; country: string; accent: string; logo: string; readers: number; quizzes: number; events: number; points: number; joined: number; nouveau?: boolean }
@@ -87,8 +92,10 @@ export function useClubSpace(code?: string) {
     let live = true;
     const apply = (s: ClubSpace) => { if (!live) return; setSpace(s); setClubQuizzes(quizSetsFor(s)); };
     get<ClubSpace>(`space:${code}`, store).then((s) => s && apply(s));
-    deviceId().then((device) => getJson({ action: 'clubspace', code, device })).then((s) => { if (s?.ok) { apply(s); set(`space:${code}`, s, store); } }).catch(() => { /* offline: cached copy */ });
-    return () => { live = false; };
+    const load = () => deviceId().then((device) => getJson({ action: 'clubspace', code, device })).then((s) => { if (s?.ok) { apply(s); set(`space:${code}`, s, store); } }).catch(() => { /* offline: cached copy */ });
+    load();
+    window.addEventListener('nv:clubspace', load);
+    return () => { live = false; window.removeEventListener('nv:clubspace', load); };
   }, [code]);
   return space;
 }
@@ -108,6 +115,29 @@ export async function syncClubProgress(code: string, bookId: string, book: Book,
   try {
     const r = await post({ type: 'clubprogress', code, device: await deviceId(), name: name.slice(0, 40), bookId, progress: step / 10 });
     if (r?.ok) await set(key, step, store);
+  } catch { /* try again next time */ }
+}
+
+/** Read your own clubs: tells the club what I'm reading (unless hidden) and my month. Sends only when something changed,
+ *  at most every 10 minutes unless forced (after a reading session). */
+export async function syncClubShelf(opts: { force?: boolean } = {}) {
+  const c = await getClub();
+  if (!c) return;
+  const space = await get<ClubSpace>(`space:${c.code}`, store);
+  if (!isOwnBooks(space?.club)) return;
+  const [books, log, s] = await Promise.all([getBooks(), getLog(), getSettings()]);
+  const month = dayKey().slice(0, 7), mine = books.filter((b) => !b.finishedAt).sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt))[0];
+  const share = s.shareReading !== false;
+  const minutes = Math.round(Object.entries(log).filter(([k]) => k.startsWith(month)).reduce((a, [, v]) => a + v, 0));
+  const finished = books.filter((b) => b.finishedAt && dayKey(new Date(b.finishedAt)).startsWith(month)).length;
+  const body = { type: 'clubshelf', code: c.code, name: (s.name || c.name || 'Member').slice(0, 40),
+    title: share && mine ? mine.title : '', author: share && mine ? mine.author : '', progress: mine ? Math.floor(mine.progress * 10) / 10 : 0, minutes, finished };
+  const sig = JSON.stringify(body), last = await get<{ sig: string; at: number }>('shelf-sent', store);
+  if (last?.sig === sig) return;
+  if (!opts.force && last && Date.now() - last.at < 10 * 60e3) return;
+  try {
+    const r = await post({ ...body, device: await deviceId() });
+    if (r?.ok) { await set('shelf-sent', { sig, at: Date.now() }, store); window.dispatchEvent(new Event('nv:clubspace')); }
   } catch { /* try again next time */ }
 }
 

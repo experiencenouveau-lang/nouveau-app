@@ -1,7 +1,7 @@
 // Host tools for a League club (Nouveau for clubs): a three-step setup, book of the month, events, quizzes,
 // members' progress, the club's look and Open League visibility. Opened with the host link (#host=<code>) or the host code.
 import { useEffect, useState } from 'preact/hooks';
-import { ACCENTS, BankSet, HostView, fetchQuizBank, forgetHost, getHostCode, hostAction, logoDataUrl, signInHost } from '../lib/clubspace';
+import { ACCENTS, BankSet, HostView, isOwnBooks, fetchQuizBank, forgetHost, getHostCode, hostAction, logoDataUrl, signInHost } from '../lib/clubspace';
 import { ClubHeader } from '../components-clubspace';
 import { ConfirmSheet, Progress, Toast, pct } from '../components';
 import { formatDate, todayIso } from '../lib/catalogue';
@@ -79,17 +79,20 @@ export function Host({ initial }: { initial?: string }) {
     </div>
   );
 
+  const own = isOwnBooks(view.club);
   return (
     <div class="page host">
       {back}
       <p class="eyebrow">Host tools</p>
       <ClubHeader club={{ ...view.club, joined: view.members.length }} />
       <Setup view={view} setToast={setToast} />
-      <BookForm view={view} busy={busy} act={act} />
-      {view.book && <NextBook view={view} busy={busy} act={act} />}
-      {(view.past ?? []).length > 0 && <PastReads view={view} />}
+      <Format view={view} busy={busy} act={act} />
+      {!own && <BookForm view={view} busy={busy} act={act} />}
+      {!own && view.book && <NextBook view={view} busy={busy} act={act} />}
+      {!own && (view.past ?? []).length > 0 && <PastReads view={view} />}
+      {own && <OwnMonth view={view} />}
       <Events view={view} busy={busy} act={act} />
-      <Quizzes view={view} busy={busy} act={act} />
+      {!own && <Quizzes view={view} busy={busy} act={act} />}
       <Members view={view} busy={busy} act={act} />
       <Identity view={view} busy={busy} act={act} />
       <section class="section">
@@ -112,13 +115,16 @@ type Props = { view: HostView; busy: boolean; act: (b: Record<string, unknown>, 
 
 /** Three steps, in the order that works: a book first, then members, then something to do together. */
 function Setup({ view, setToast }: { view: HostView; setToast: (t: string) => void }) {
+  const own = isOwnBooks(view.club);
   const steps = [
-    { done: !!view.book, label: 'Set your book of the month', target: 'host-book' },
+    { done: !!view.club.formatSet || !!view.book, label: 'Choose how your club reads', target: 'host-format' },
+    own ? { done: view.events.length > 0, label: 'Add a reading session', target: 'host-events' } : { done: !!view.book, label: 'Set your book of the month', target: 'host-book' },
     { done: view.members.length > 0, label: "Share your members' link", target: 'host-share' },
-    { done: view.events.length > 0 || view.quizSets.length > 0, label: 'Add an event or a quiz', target: 'host-events' },
+    ...(own ? [] : [{ done: view.events.length > 0 || view.quizSets.length > 0, label: 'Add an event or a quiz', target: 'host-events' }]),
   ];
   async function share() {
-    const text = `Join ${view.club.name} on Nouveau: our book of the month, events and quizzes in one free app. Club code: ${view.club.code} (Library > League). Or open:`;
+    const text = own ? `Join ${view.club.name} on Nouveau: our reading sessions, what everyone's reading and our club's reading time, in one free app. Club code: ${view.club.code} (Library > League). Or open:`
+      : `Join ${view.club.name} on Nouveau: our book of the month, events and quizzes in one free app. Club code: ${view.club.code} (Library > League). Or open:`;
     try { if (navigator.share) { await navigator.share({ title: `${view.club.name} on Nouveau`, text, url: view.memberLink }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(`${text} ${view.memberLink}`); setToast("Members' link copied"); } catch { setToast(view.memberLink); }
   }
@@ -138,7 +144,7 @@ function Setup({ view, setToast }: { view: HostView; setToast: (t: string) => vo
         </div>
       )}
       <div id="host-share" class="card" style={{ marginTop: 12 }}>
-        <p class="small" style={{ margin: 0 }}>{view.book ? 'Members join with your link or club code.' : 'Set your book first, so members land on something to read.'}</p>
+        <p class="small" style={{ margin: 0 }}>{view.book || isOwnBooks(view.club) ? 'Members join with your link or club code.' : 'Set your book first, so members land on something to read.'}</p>
         <div class="row" style={{ justifyContent: 'space-between', marginTop: 12, flexWrap: 'wrap', gap: 10 }}>
           <button class="btn btn-sm" onClick={share}>Share members' link</button>
           <button class="btn btn-sm btn-ghost" onClick={copyCode} aria-label={`Copy club code ${view.club.code}`}>Club code <b style={{ letterSpacing: 2, marginLeft: 6 }}>{view.club.code}</b></button>
@@ -282,6 +288,58 @@ function PastReads({ view }: { view: HostView }) {
   );
 }
 
+/** One book together, or everyone reads their own. Members see the club the way the host chooses here. */
+function Format({ view, busy, act }: Props) {
+  const own = isOwnBooks(view.club);
+  const [confirm, setConfirm] = useState<'shared' | 'own' | null>(null);
+  const choose = (f: 'shared' | 'own') => {
+    if (view.club.formatSet && f !== view.club.format) return setConfirm(f);
+    if (!view.club.formatSet || f !== view.club.format) void act({ type: 'clubsave', fields: { clubFormat: f } }, f === 'own' ? 'Your club reads their own books' : 'Your club reads one book together');
+  };
+  const opt = (f: 'shared' | 'own', title: string, text: string) => {
+    const on = view.club.formatSet ? view.club.format === f : false;
+    return (
+      <button class={`card format-opt${on ? ' on' : ''}`} disabled={busy} aria-pressed={on} onClick={() => choose(f)}>
+        <span class="h3" style={{ display: 'block' }}>{title}</span><span class="small">{text}</span>
+      </button>
+    );
+  };
+  return (
+    <section id="host-format" class="section">
+      <p class="eyebrow">How your club reads</p>
+      <div class="format-grid">
+        {opt('shared', 'One book together', 'A book of the month, up next, quizzes and a club leaderboard.')}
+        {opt('own', 'Everyone reads their own', 'Silent reading and open shelves: sessions, a reading timer, what everyone is reading and the club\'s reading time.')}
+      </div>
+      {!view.club.formatSet && <p class="small" style={{ marginTop: 8 }}>{view.book ? 'Your club has a book of the month, so it reads one book together until you choose.' : 'Choose one to set up your club page. You can change it later.'}</p>}
+      {confirm && <ConfirmSheet title={confirm === 'own' ? 'Switch to everyone reading their own?' : 'Switch to one book together?'}
+        text={confirm === 'own' ? "Members stop seeing the book of the month, quizzes and the club leaderboard. Nothing is deleted: switch back any time." : "Members see your book of the month, quizzes and the leaderboard again. The club's reading time stays in this month's totals."}
+        action="Switch" onClose={() => setConfirm(null)} onConfirm={async () => { const f = confirm; setConfirm(null); await act({ type: 'clubsave', fields: { clubFormat: f } }, f === 'own' ? 'Your club reads their own books' : 'Your club reads one book together'); }} />}
+      {own && <p class="small" style={{ marginTop: 8 }}>The League stays open to your club: reading and sessions earn Open League points.</p>}
+    </section>
+  );
+}
+
+/** Read your own clubs: the month at a glance and what members are reading. */
+function OwnMonth({ view }: { view: HostView }) {
+  const t = view.totals, shelf = view.shelf ?? [];
+  return (
+    <section class="section">
+      <p class="eyebrow">This month</p>
+      <div class="totals">
+        <div class="stat"><b>{t ? (t.minutes >= 120 ? `${Math.round(t.minutes / 6) / 10} h` : `${t.minutes} min`) : '0 min'}</b><span>read</span></div>
+        <div class="stat"><b>{t?.finished ?? 0}</b><span>finished</span></div>
+        <div class="stat"><b>{t?.reading ?? 0}</b><span>reading</span></div>
+      </div>
+      {shelf.some((x) => x.title) && (
+        <div class="card" style={{ padding: '4px 20px', marginTop: 12 }}>
+          {shelf.filter((x) => x.title).map((x) => <div class="shelf-row"><div style={{ minWidth: 0 }}><p class="h3" style={{ fontSize: 16 }}>{x.title}</p><p class="small" style={{ margin: '2px 0 0' }}>{x.name}{x.author ? ' · ' + x.author : ''}</p></div></div>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Events({ view, busy, act }: Props) {
   const [ev, setEv] = useState<Ev>({ ...blankEvent });
   const [editing, setEditing] = useState<string | null>(null);   // event id, or 'new'
@@ -291,7 +349,7 @@ function Events({ view, busy, act }: Props) {
   const close = () => { setEditing(null); setEv({ ...blankEvent }); };
   return (
     <section id="host-events" class="section">
-      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Events</p>{!editing && <button class="btn btn-sm btn-ghost" onClick={() => setEditing('new')}>Add an event</button>}</div>
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>{isOwnBooks(view.club) ? 'Reading sessions' : 'Events'}</p>{!editing && <button class="btn btn-sm btn-ghost" onClick={() => setEditing('new')}>{isOwnBooks(view.club) ? 'Add a session' : 'Add an event'}</button>}</div>
       {view.events.length ? <div>{view.events.map((e) => (
         <div class={`session ${e.date < today ? 'past' : ''}`}>
           <span class="h3" style={{ fontWeight: 400 }}>{e.title}</span>
@@ -302,7 +360,7 @@ function Events({ view, busy, act }: Props) {
             <button class="btn btn-sm btn-ghost" disabled={busy} onClick={() => act({ type: 'clubevent', op: 'delete', id: e.id }, 'Event removed')}>Remove</button>
           </span>}
         </div>
-      ))}</div> : !editing && <div class="card"><p class="text">No events yet. Meets, read-alongs and socials you add here show on your members' Club tab. Events added ahead of the day earn Open League points.</p></div>}
+      ))}</div> : !editing && <div class="card"><p class="text">{isOwnBooks(view.club) ? 'No sessions yet. Silent reading hours, meets and read-ins you add here show on your members\' Club tab. Sessions added ahead of the day earn Open League points.' : 'No events yet. Meets, read-alongs and socials you add here show on your members\' Club tab. Events added ahead of the day earn Open League points.'}</p></div>}
       {editing && (
         <div class="card" style={{ marginTop: 12 }}>
           <div class="field" style={{ marginTop: 0 }}><label for="et">Title</label><input id="et" class="input" maxLength={80} value={ev.title} placeholder="e.g. December meet" onInput={up('title')} /></div>
@@ -422,12 +480,14 @@ function Members({ view, busy, act }: Props) {
           <span style={{ minWidth: 0 }}><span class="h3" style={{ fontWeight: 400, display: 'block' }}>{m.name}</span>
             {dupes.has(m.name) && m.joined ? <span class="small">Joined {formatDate(new Date(m.joined).toISOString().slice(0, 10))}</span> : null}</span>
           <span class="row" style={{ gap: 8, flex: 'none' }}>
-            {view.book ? (m.progress === null ? <span class="small">Not started</span> : <span class="member-prog"><Progress value={m.progress} /><span class="small">{pct(m.progress)}</span></span>) : null}
+            {isOwnBooks(view.club) ? <span class="small">{(() => { const x = (view.shelf ?? []).find((y) => y.id === m.id); return x ? `${x.minutes} min this month` : 'No reading yet'; })()}</span>
+              : view.book ? (m.progress === null ? <span class="small">Not started</span> : <span class="member-prog"><Progress value={m.progress} /><span class="small">{pct(m.progress)}</span></span>) : null}
             <button class="btn btn-sm btn-ghost" aria-label={`Remove ${m.name}`} disabled={busy} onClick={() => setRemoving({ id: m.id, name: m.name })}>×</button>
           </span>
         </div>
       ))}</div> : <div class="card"><p class="text">No members yet. Share your members' link in your club's group chat.</p></div>}
-      {view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app in 10% steps.</p>}
+      {!isOwnBooks(view.club) && view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app in 10% steps.</p>}
+      {isOwnBooks(view.club) && <p class="small" style={{ marginTop: 8 }}>Reading time this month, shared from each member's app. Members can hide which book they're reading.</p>}
       {removing && <ConfirmSheet title={`Remove ${removing.name}?`} text="They leave your club's page and leaderboard. If they still have your link they can join again; reply to your host email if you need a new link." action="Remove"
         onClose={() => setRemoving(null)} onConfirm={async () => { const r = removing; setRemoving(null); await act({ type: 'clubmember', op: 'remove', id: r.id }, `${r.name} removed`); }} />}
     </section>

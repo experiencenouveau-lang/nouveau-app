@@ -10,7 +10,7 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
-import { useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
+import { isOwnBooks, syncClubShelf, useClubSpace, useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
@@ -22,6 +22,7 @@ export function Settings() {
   const [confirming, setConfirming] = useState<'clear' | 'unlink' | 'leave' | null>(null);
   const club = useClub();
   const { inClub, canFollow } = useHomeClub();
+  const ownClub = isOwnBooks(useClubSpace(club?.code ?? undefined)?.club);
   const books = useBooks();
   const member = useMember();
   useEffect(() => { getSettings().then((x) => { setS(x); setNameDraft(x.name ?? ''); }); }, []);
@@ -54,6 +55,14 @@ export function Settings() {
         <section class="section">
           <p class="eyebrow">League club</p>
           <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
+          {ownClub && (
+            <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
+              <input type="checkbox" checked={s.shareReading !== false} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ shareReading: on }); void syncClubShelf({ force: true }); setToast(on ? 'Your club sees what you\'re reading' : 'Your book is hidden; your reading time still counts'); }} />
+              <span><span class="h3" style={{ display: 'block' }}>Show my book to my club</span>
+                <span class="small">Members see the title of the book you're reading. Off: they see "Reading" and your minutes only.</span></span>
+            </label>
+          )}
           {canFollow && (
             <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
               <input type="checkbox" checked={!!s.followNouveau} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}

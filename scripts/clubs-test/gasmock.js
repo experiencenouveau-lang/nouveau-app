@@ -16,7 +16,7 @@ const mails=[]; const PROPS={}; const FETCHES=[]; const _c=new Map(); const CACH
 const ctx={console, Date, JSON, Math, Object, Array, String, Number, RegExp, isNaN, parseInt,
   SpreadsheetApp:{openById:()=>book},
   Utilities:{getUuid:()=>crypto.randomUUID(), DigestAlgorithm:{SHA_256:1}, computeDigest:(a,s)=>[...crypto.createHash('sha256').update(String(s)).digest()].map(b=>b>127?b-256:b),
-    base64EncodeWebSafe:b=>Buffer.from(b.map(x=>(x+256)%256)).toString('base64url'), formatDate:(d,tz,f)=>d.toISOString().slice(0,10)},
+    base64EncodeWebSafe:b=>Buffer.from(b.map(x=>(x+256)%256)).toString('base64url'), formatDate:(d,tz,f)=>f==='yyyy-MM'?d.toISOString().slice(0,7):d.toISOString().slice(0,10)},
   LockService:{getScriptLock:()=>({waitLock(){},tryLock(){return true},releaseLock(){}})}, CacheService:{getScriptCache:()=>CACHE},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>PROPS[k]||null})}, UrlFetchApp:{fetch:(u,o)=>{FETCHES.push([u,o]); return {getContentText:()=>JSON.stringify({success:o.payload.response==='good-token'})};}}, MailApp:{sendEmail:(...a)=>mails.push(a), getRemainingDailyQuota:()=>100}, Session:{getEffectiveUser:()=>({getEmail:()=>'owner@x.com'})},
   ContentService:{MimeType:{JSON:1},createTextOutput:t=>({t,setMimeType(){return this;}})}};

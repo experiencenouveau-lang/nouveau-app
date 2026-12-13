@@ -84,7 +84,9 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
             <button class="btn" type="submit" disabled={busy || !name.trim()}>{busy ? 'Joining…' : `Join ${card.name}`}</button>
             <button type="button" class="btn btn-ghost" onClick={() => onDone()}>Not now</button>
           </div>
-          <p class="small" style={{ marginTop: 16 }}>{clubsOn ? "Your host sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone." : 'Your club sees how many members use the app. Your reading stays on your phone.'}</p>
+          <p class="small" style={{ marginTop: 16 }}>{!clubsOn ? 'Your club sees how many members use the app. Your reading stays on your phone.'
+            : card.format === 'own' ? "Your club sees your first name, the book you're reading and your reading time. You can hide your book in Settings. Your books themselves stay on your phone."
+            : "Your host sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone."}</p>
         </form>
       )}
       <img src="brand/nouveau-icon.svg" alt="" style={{ width: 22, marginTop: 56 }} />

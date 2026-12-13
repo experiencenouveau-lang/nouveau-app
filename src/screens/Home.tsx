@@ -3,7 +3,7 @@ import { Book, dayKey } from '../lib/db';
 import { useBooks, useDisplayName, useLog, useMember } from '../lib/hooks';
 import { formatDate, nextSession, planStatus, sessionTimeLabel, todayIso, useCatalogue } from '../lib/catalogue';
 import { chapterFor } from '../lib/clubapi';
-import { clubBookId, matchesClubBook, onAccent, useClubSpace, useHomeClub } from '../lib/clubspace';
+import { clubBookId, isOwnBooks, matchesClubBook, onAccent, useClubSpace, useHomeClub } from '../lib/clubspace';
 import { GUIDE_URL, inIosBrowser } from '../lib/member';
 import { STAGING } from '../lib/track';
 import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
@@ -40,7 +40,8 @@ export function Home() {
   // Nouveau is the default club; in a League club its book and sessions show only to members who follow Nouveau.
   const month = showNouveau ? nvMonth : null;
   const catalogue = showNouveau ? all : [];
-  const cBook = inClub ? space?.book ?? null : null;
+  const own = inClub && isOwnBooks(space?.club);
+  const cBook = inClub && !own ? space?.book ?? null : null;
   const cId = cBook?.id ? clubBookId(space!.club.code, cBook.id) : '';
   const cMine = cBook && (books ?? []).find((b) => b.catalogueId === cId || matchesClubBook(cId, b.title));
   const today = todayIso();
@@ -103,8 +104,9 @@ export function Home() {
           ) : (
             <div class="empty section">
               <p class="h3">Nothing on your desk yet</p>
-              <p class="text">{inClub && !cBook ? "Your club's book appears here once your host sets it. Add one of your own meanwhile." : "Start this month's book, or add one of your own."}</p>
+              <p class="text">{own ? 'Add the book you\'re reading, or start a reading session.' : inClub && !cBook ? "Your club's book appears here once your host sets it. Add one of your own meanwhile." : "Start this month's book, or add one of your own."}</p>
               <div class="row" style={{ justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                {own && <a class="btn btn-sm" href="#/timer">Start reading</a>}
                 {cBook && <a class="btn btn-sm" href="#/club">Start {cBook.title.length > 28 ? "this month's book" : cBook.title}</a>}
                 {!cBook && month && <a class="btn btn-sm" href={`#/club/${month.id}`}>Start {month.title.length > 28 ? "this month's book" : month.title}</a>}
                 <a class="btn btn-ghost btn-sm" href="#/library/mine">My books</a>
@@ -143,9 +145,19 @@ export function Home() {
               </a>
             </section>
           )}
+          {own && space?.totals && (
+            <section class="section">
+              <p class="eyebrow">This month at {club!.name}</p>
+              <a class="card" href="#/club" style={{ display: 'block' }}>
+                <p class="h3">{space.totals.minutes >= 120 ? `${Math.round(space.totals.minutes / 6) / 10} hours` : `${space.totals.minutes} minutes`} read together</p>
+                <p class="small" style={{ marginTop: 4 }}>{space.totals.reading} reading · {space.totals.finished} book{space.totals.finished === 1 ? '' : 's'} finished</p>
+              </a>
+              <a class="btn btn-sm btn-ghost" href="#/timer" style={{ marginTop: 12 }}>Start a reading session</a>
+            </section>
+          )}
           {cEvent && (
             <section class="section">
-              <p class="eyebrow">Next club event</p>
+              <p class="eyebrow">{own ? 'Next club session' : 'Next club event'}</p>
               <a class="card" href="#/club" style={{ display: 'block' }}>
                 <span class="tag">{formatDate(cEvent.date)}</span>
                 <p class="h3" style={{ marginTop: 10 }}>{cEvent.title}</p>

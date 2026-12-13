@@ -17,6 +17,7 @@ import { BookDetail, ClubBookDetail } from './screens/BookDetail';
 import { Reader } from './screens/Reader';
 import { Club } from './screens/Club';
 import { Settings } from './screens/Settings';
+import { Timer } from './screens/Timer';
 import { Welcome } from './screens/Welcome';
 import { QuizPlay } from './screens/QuizPlay';
 import { ClubJoin } from './screens/ClubJoin';
@@ -25,7 +26,7 @@ import { Listen, MiniPlayer } from './screens/Listen';
 import { startSync } from './lib/sync';
 import { migrateLocalFiles } from './lib/db';
 import { CODE_RE, refreshClub } from './lib/leagueclub';
-import { CLUBS_ON, primeClubQuizzes, useClubsOn } from './lib/clubspace';
+import { CLUBS_ON, primeClubQuizzes, syncClubShelf, useClubsOn } from './lib/clubspace';
 import { Host } from './screens/Host';
 
 const NAV = [
@@ -101,6 +102,8 @@ export function App() {
     initCatalogue().then(() => { resendScores(); sendStats(currentBookId()); });
     window.addEventListener('online', () => resendScores());
     window.addEventListener('nv:member', () => resendScores());   // a quiz taken before linking reaches the leaderboard once linked
+    void syncClubShelf();                                          // Read your own clubs: what I'm reading and my month
+    window.addEventListener('nv:log', () => void syncClubShelf());
     refreshMember();
     refreshClub();
     primeClubQuizzes();
@@ -165,6 +168,7 @@ export function App() {
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
     case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
+    case 'timer': screen = <Timer bookId={parts[1]} />; break;
     case 'host': screen = clubsOn ? <Host key={hostCode ?? 'stored'} initial={hostCode ?? undefined} /> : <Home />; break;
     default: screen = <Home />;
   }

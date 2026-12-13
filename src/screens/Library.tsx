@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { useCatalogue } from '../lib/catalogue';
 import { GUIDE_URL, SITE_URL } from '../lib/member';
@@ -7,8 +7,10 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
-import { OpenLeagueTable, ReadingList } from '../components-clubspace';
-import { ClubSpace, clubBookId, matchesClubBook, useClubSpace, useClubsOn, useHomeClub } from '../lib/clubspace';
+import { OpenLeagueTable, OwnBooksSection, ReadingList } from '../components-clubspace';
+import { ClubSpace, clubBookId, isOwnBooks, matchesClubBook, useClubSpace, useClubsOn, useHomeClub } from '../lib/clubspace';
+import { deviceId } from '../lib/leagueclub';
+import { myHash } from '../lib/clubapi';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
@@ -143,7 +145,10 @@ function ClubCodeForm() {
 /** A club member's shelf: this month's book, the book up next and everything the club has read. */
 function ClubShelf({ space }: { space: ClubSpace | null }) {
   const books = useBooks();
+  const [me, setMe] = useState('');
+  useEffect(() => { deviceId().then(myHash).then(setMe); }, []);
   if (!space) return <p class="text">Loading your club's shelf…</p>;
+  if (isOwnBooks(space.club)) return <OwnBooksSection space={space} me={me} compact />;
   const b = space.book, id = b?.id ? clubBookId(space.club.code, b.id) : '';
   const mine = b && books?.find((x) => x.catalogueId === id || matchesClubBook(id, x.title));
   return (

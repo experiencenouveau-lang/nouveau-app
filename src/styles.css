@@ -551,3 +551,20 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .shelf-row { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .shelf-row:last-child { border-bottom: 0; }
 .shelf-row .cover-sm { width: 44px; flex: none; }
+
+/* Reading timer */
+.timer { max-width: 560px; }
+.timer-books { display: grid; gap: 10px; margin-top: 18px; }
+.timer-book { display: flex; gap: 14px; align-items: center; text-align: left; padding: 12px 14px; min-height: 56px; border: 1px solid var(--line); border-radius: 14px; background: var(--card, #fff); color: inherit; font: inherit; cursor: pointer; }
+.timer-book.on { border-color: var(--navy, #1B2150); box-shadow: 0 0 0 2px var(--navy, #1B2150) inset; }
+.timer-clock { font: 300 72px/1.1 'Outfit', system-ui, sans-serif; text-align: center; margin: 48px 0 8px; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+/* Read your own clubs */
+.totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.totals .stat b { display: block; font: 400 22px/1.2 'Outfit', system-ui, sans-serif; }
+.reader-row { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.reader-row:last-child { border-bottom: 0; }
+.reader-dot { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+.format-grid { display: grid; gap: 10px; }
+@media (min-width: 640px) { .format-grid { grid-template-columns: 1fr 1fr; } }
+.format-opt { text-align: left; cursor: pointer; font: inherit; color: inherit; min-height: 88px; }
+.format-opt.on { box-shadow: 0 0 0 2px var(--club, #28326F) inset; }
