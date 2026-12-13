@@ -45,7 +45,8 @@ assert(P({ type: 'checkin', code: 'DOOR-2027X', op: 'in', ticket: r.list[0].tick
 assert.equal(P({ type: 'summary', code: 'STATS-2027X' }).ok, true, 'owner counts');
 
 // 3. League: club rep signs up -> owner email -> review page -> approve -> invite -> members join -> League table
-F({ action: 'league', club: 'Beta Reads', country: 'Netherlands', city: 'The Hague', members: '240', contact_name: 'Victor Moses', contact_email: 'victor@x.com' });
+F({ action: 'league', club: 'Beta Reads', country: 'Netherlands', city: 'The Hague', members: '240', format: 'In person', reads: 'own', league: 'later', contact_name: 'Victor Moses', contact_email: 'victor@x.com' });
+assert.equal(book.getSheetByName('League clubs').d[1][10], 'Meets: In person · Reads: own books · League: not now', 'reading style and League interest kept');
 assert(last(/Thank you|received|League/i), 'rep gets a confirmation');
 const ownerMail = last(/League sign-up: Beta Reads/); assert(ownerMail, 'owner gets the review email'); checkLinks('owner review', ownerMail);
 const reviewUrl = links(ownerMail).find(u => u.includes('league-review'));
@@ -74,6 +75,9 @@ assert(lt.d[hr][12] && lt.d[hr][14], 'daily run gives the hand-approved club a c
 const before = mails.length; F({ action: 'league', club: 'beta reads', country: 'Netherlands', contact_name: 'X', contact_email: 'x@x.com' });
 console.log('duplicate club sign-up emails sent:', mails.length - before);
 
+// Outreach: the app leads, the League is optional
+assert(/free app/.test(ctx.outreachText_('Reading Room', false)) && /optional/.test(ctx.outreachText_('Reading Room', false)), 'outreach leads with the app');
+assert(!/Founders' Cup in February, as soon as three/.test(ctx.outreachHtml_('Reading Room', false)), 'old League-first wording gone');
 // 4. Badge and pioneer links in every email sent
 mails.forEach((x, i) => checkLinks('mail ' + i + ' ' + x[0].subject, x[0]));
 if (problems.length) { console.log('LINKS TO THE WRONG SITE:\n' + [...new Set(problems)].join('\n')); process.exit(1); }

@@ -39,3 +39,7 @@ book.getSheetByName('Club shelf').d[1][8]='2020-01'; sp=space(d1); assert.equal(
 // Switching back to one book works and hides the shelf
 r=P({type:'clubsave',host,fields:{clubFormat:'shared'}}); assert.equal(r.club.format,'shared'); sp=space(d1); assert.equal(sp.shelf,undefined);
 console.log('READ YOUR OWN OK');
+// A club that signs up as "own books" starts in that format
+ctx.doPost({parameter:{action:'league',club:'Silent Hour',country:'Nigeria',format:'Online',reads:'own',league:'later',contact_email:'s@h.com',contact_name:'Sade'}});
+const si=lt().d.findIndex(x=>x[1]==='Silent Hour'); P({type:'decide',t:lt().d[si][13],d:'approve'});
+assert.equal(lt().d[si][28],'Own books','own-books sign-up starts as an own-books club'); console.log('SIGN-UP FORMAT OK');
