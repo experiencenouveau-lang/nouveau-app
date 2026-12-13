@@ -7,11 +7,17 @@ import { syncClubShelf } from '../lib/clubspace';
 import { Cover, Toast } from '../components';
 import { Back } from './BookDetail';
 
-interface TimerState { bookId: string; started: number; banked: number; running: boolean }
-const KEY = 'nv-timer', MAX = 4 * 3600 * 1000;   // a session counts at most 4 hours
+interface TimerState { bookId: string; started: number; banked: number; running: boolean; check?: number }
+const KEY = 'nv-timer', MAX = 3 * 3600 * 1000;   // a session counts at most 3 hours
+const CHECK = 90 * 60 * 1000;                    // every 90 minutes the timer pauses and asks "Still reading?"
+/** True while a reading timer is counting (the e-book reader then stops counting, so time isn't logged twice). */
+export const timerRunning = () => { const t = load(); return !!t && t.running; };
 const load = (): TimerState | null => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
 const save = (t: TimerState | null) => { try { t ? localStorage.setItem(KEY, JSON.stringify(t)) : localStorage.removeItem(KEY); } catch { /* private mode */ } };
-const elapsed = (t: TimerState) => Math.min(MAX, t.banked + (t.running ? Date.now() - t.started : 0));
+const raw = (t: TimerState) => t.banked + (t.running ? Date.now() - t.started : 0);
+const nextCheck = (t: TimerState) => t.check ?? CHECK;
+/** Time counted: never past the next "Still reading?" check, so a forgotten timer stops adding minutes there. */
+const elapsed = (t: TimerState) => Math.min(MAX, nextCheck(t), raw(t));
 const clock = (ms: number) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
   return (h ? `${h}:${String(m).padStart(2, '0')}` : String(m)) + ':' + String(x).padStart(2, '0'); };
 
@@ -28,12 +34,16 @@ export function Timer({ bookId }: { bookId?: string }) {
   useEffect(() => { if (!pick && reading[0]) setPick(reading[0].id); }, [books]);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const set = (n: TimerState | null) => { setT(n); save(n); };
+  // A running timer that reaches its check (or the cap) pauses there and asks.
+  const due = !!t && t.running && raw(t) >= Math.min(MAX, nextCheck(t));
+  useEffect(() => { if (due && t) set({ ...t, banked: Math.min(MAX, nextCheck(t)), running: false }); }, [due]);
+  const asking = !!t && !t.running && !ending && t.banked >= Math.min(MAX, nextCheck(t));
   const book = reading.find((b) => b.id === (t?.bookId || pick));
   const ms = t ? elapsed(t) : 0;
 
   const start = () => set({ bookId: pick, started: Date.now(), banked: 0, running: true });
   const pause = () => t && set({ ...t, banked: elapsed(t), running: false });
-  const resume = () => t && set({ ...t, started: Date.now(), running: true });
+  const resume = () => t && set({ ...t, started: Date.now(), running: true, check: t.banked >= nextCheck(t) ? nextCheck(t) + CHECK : nextCheck(t) });
   const finish = async () => {
     if (!t) return;
     const secs = Math.round(elapsed(t) / 1000);
@@ -73,7 +83,17 @@ export function Timer({ bookId }: { bookId?: string }) {
         <>
           <p class="timer-clock" aria-live="off">{clock(ms)}</p>
           <p class="text" style={{ textAlign: 'center' }}>{book ? book.title : 'Reading'}{t.running ? '' : ' · paused'}</p>
-          {!ending && (
+          {asking && (
+            <div class="card" role="alert" style={{ marginTop: 24 }}>
+              <p class="h3">{t.banked >= MAX ? 'That\'s 3 hours of reading' : 'Still reading?'}</p>
+              <p class="small" style={{ marginTop: 4 }}>{t.banked >= MAX ? 'A session counts up to 3 hours. Log it, and start a new one if you\'re still going.' : 'The timer paused at ' + clock(t.banked) + '. Time after this only counts if you carry on.'}</p>
+              <div class="actions" style={{ justifyContent: 'flex-start' }}>
+                {t.banked < MAX && <button class="btn btn-sm" onClick={resume}>Yes, keep going</button>}
+                <button class="btn btn-sm btn-ghost" onClick={() => setEnding(true)}>Finish and log</button>
+              </div>
+            </div>
+          )}
+          {!ending && !asking && (
             <div class="row" style={{ justifyContent: 'center', gap: 12, marginTop: 24 }}>
               {t.running ? <button class="btn btn-ghost" onClick={pause}>Pause</button> : <button class="btn btn-ghost" onClick={resume}>Resume</button>}
               <button class="btn" onClick={() => { pause(); setEnding(true); }}>Finish</button>

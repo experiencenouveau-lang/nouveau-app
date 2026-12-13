@@ -40,7 +40,7 @@ export const ACCENTS: { hex: string; name: string }[] = [
 
 export interface ClubBrand { code: string; name: string; city: string; country: string; tagline: string; accent: string; logo: string; visible: boolean; joined?: number; points?: number; format?: 'shared' | 'own'; formatSet?: boolean }
 /** "Read your own" clubs: what a member is reading and their month. */
-export interface ShelfItem { id: string; name: string; title: string; author: string; progress: number; minutes: number; finished: number }
+export interface ShelfItem { id: string; name: string; title: string; author: string; progress: number; active: boolean }   // no per-member minutes: they stay private
 export interface ClubTotals { reading: number; minutes: number; finished: number; month: string }
 export const isOwnBooks = (c?: ClubBrand | null) => c?.format === 'own';
 export interface ClubBook { id: string; title: string; author: string; cover: string; starts: string; ends: string }
@@ -116,6 +116,12 @@ export async function syncClubProgress(code: string, bookId: string, book: Book,
     const r = await post({ type: 'clubprogress', code, device: await deviceId(), name: name.slice(0, 40), bookId, progress: step / 10 });
     if (r?.ok) await set(key, step, store);
   } catch { /* try again next time */ }
+}
+
+/** This month's reading minutes on this device (shown only to the reader themselves). */
+export async function myMonthMinutes() {
+  const log = await getLog(), month = dayKey().slice(0, 7);
+  return Math.round(Object.entries(log).filter(([k]) => k.startsWith(month)).reduce((a, [, v]) => a + v, 0));
 }
 
 /** Read your own clubs: tells the club what I'm reading (unless hidden) and my month. Sends only when something changed,

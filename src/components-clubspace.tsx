@@ -2,7 +2,7 @@
 // events, quizzes and club leaderboard. Members never share book files: each adds their own copy.
 import { useEffect, useState } from 'preact/hooks';
 import { MyClub, shareClub, deviceId } from './lib/leagueclub';
-import { ClubBook, ClubBrand, ClubSpace, clubBookId, isOwnBooks, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
+import { ClubBook, ClubBrand, ClubSpace, clubBookId, isOwnBooks, myMonthMinutes, fetchOpenTable, matchesClubBook, onAccent, syncClubProgress, useClubSpace } from './lib/clubspace';
 import { useBooks, useMember } from './lib/hooks';
 import { getSettings } from './lib/db';
 import { AddBookSheet, Cover, Progress, Toast, pct } from './components';
@@ -257,6 +257,8 @@ const formatMonth = (iso: string) => { const d = new Date(iso + 'T12:00:00'); re
 /** Read your own clubs: everyone reads their own book. The club shares sessions, what members are reading and the month's reading. */
 export function OwnBooksSection({ space, me, compact = false }: { space: ClubSpace; me: string; compact?: boolean }) {
   const t = space.totals, shelf = space.shelf ?? [];
+  const [mine, setMine] = useState(0);
+  useEffect(() => { const f = () => myMonthMinutes().then(setMine); f(); window.addEventListener('nv:log', f); return () => window.removeEventListener('nv:log', f); }, []);
   const hours = t ? (t.minutes >= 120 ? `${Math.round(t.minutes / 6) / 10} h` : `${t.minutes} min`) : '0 min';
   const md = t?.month ? new Date(t.month.slice(0, 7) + '-15T12:00:00') : null;
   const monthName = md && !isNaN(+md) ? md.toLocaleDateString('en-GB', { month: 'long' }) : 'This month';
@@ -288,7 +290,7 @@ export function OwnBooksSection({ space, me, compact = false }: { space: ClubSpa
                 <span class="reader-dot" style={{ background: 'var(--club)', color: 'var(--club-ink)' }}>{x.name.slice(0, 1).toUpperCase()}</span>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <p class="h3" style={{ fontSize: 16 }}>{x.name}{x.id === me ? ' (you)' : ''}</p>
-                  <p class="small" style={{ margin: '2px 0 0' }}>{x.title ? `${x.title}${x.author ? ' · ' + x.author : ''}` : 'Reading'}{x.minutes ? ` · ${x.minutes} min this month` : ''}</p>
+                  <p class="small" style={{ margin: '2px 0 0' }}>{x.title ? `${x.title}${x.author ? ' · ' + x.author : ''}` : 'Reading'}{x.id === me && mine ? ` · you've read ${mine} min this month` : ''}</p>
                   {x.title && x.progress > 0 && <div style={{ marginTop: 8 }}><Progress value={x.progress} /></div>}
                 </div>
               </div>

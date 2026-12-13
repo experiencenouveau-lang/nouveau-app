@@ -58,9 +58,9 @@ export function Settings() {
           {ownClub && (
             <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
               <input type="checkbox" checked={s.shareReading !== false} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
-                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ shareReading: on }); void syncClubShelf({ force: true }); setToast(on ? 'Your club sees what you\'re reading' : 'Your book is hidden; your reading time still counts'); }} />
+                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ shareReading: on }); void syncClubShelf({ force: true }); setToast(on ? 'Your club sees what you\'re reading' : 'Your book is hidden; your reading still counts in the club\'s totals'); }} />
               <span><span class="h3" style={{ display: 'block' }}>Show my book to my club</span>
-                <span class="small">Members see the title of the book you're reading. Off: they see "Reading" and your minutes only.</span></span>
+                <span class="small">Members see the title of the book you're reading. Off: they see "Reading". Your minutes only ever count in the club's totals.</span></span>
             </label>
           )}
           {canFollow && (

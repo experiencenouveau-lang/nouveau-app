@@ -29,10 +29,17 @@ P({type:'clubshelf',code,device:d2,name:'Tunde',title:'',progress:.2,minutes:30,
 let sp=space(d1); assert.equal(sp.club.format,'own'); assert.equal(sp.shelf.length,2);
 assert.equal(sp.totals.minutes,150); assert.equal(sp.totals.finished,1); assert.equal(sp.totals.reading,2);
 assert.equal(sp.shelf.find(x=>x.name==='Kemi').title,'Things Fall Apart'); assert.equal(sp.shelf.find(x=>x.name==='Tunde').title,'');
+assert(!('minutes' in sp.shelf[0]) && !JSON.stringify(sp.shelf).includes('120'), 'no per-member minutes leave the server'); assert.equal(sp.shelf.find(x=>x.name==='Kemi').active,true);
 assert(!JSON.stringify(sp).includes('a'.repeat(32)),'no device ids leak'); assert(sp.shelf[0].id && sp.shelf[0].id.length===12);
 let outsider=space(out); assert.deepEqual(outsider.shelf,[],'outsiders see no names or titles'); assert.equal(outsider.totals.minutes,150,'but see totals');
-// Open League counts own-books readers
-C().removeAll(['opentable']); const ot=G({action:'opentable'}); const me=ot.table.find(x=>x.name==='Reading Room'); assert(me && me.readers===2,'Open League counts both readers');
+// Open League counts own-books readers, but only members who joined over 24 hours ago
+C().removeAll(['opentable']); let ot=G({action:'opentable'}); assert(!ot.table.find(x=>x.name==='Reading Room'),'new members do not count yet');
+book.getSheetByName('Club members').d.forEach((r,i)=>{ if(i) r[0]=new Date(Date.now()-2*864e5); });
+C().removeAll(['opentable']); ot=G({action:'opentable'}); const me=ot.table.find(x=>x.name==='Reading Room'); assert(me && me.readers===2,'Open League counts both settled readers');
+// Joins are capped at 20 a day per club; a member renaming keeps their place
+for(let k=0;k<20;k++) P({type:'clubjoin',code,device:(k.toString(16).padStart(2,'0')).repeat(16),name:'M'+k});
+assert.equal(P({type:'clubjoin',code,device:'e'.repeat(32),name:'Late'}).reason,'busy','21st new device today is refused');
+assert(P({type:'clubjoin',code,device:d1,name:'Kemi A'}).ok,'an existing member can rename');
 // Host sees the shelf; old months drop out of totals
 r=P({type:'hostget',host}); assert.equal(r.shelf.length,2); assert.equal(r.totals.minutes,150);
 book.getSheetByName('Club shelf').d[1][8]='2020-01'; sp=space(d1); assert.equal(sp.totals.minutes,30,'last month\'s minutes are not this month\'s');

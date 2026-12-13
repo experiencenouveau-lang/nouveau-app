@@ -40,15 +40,17 @@ export async function fetchClub(code: string): Promise<ClubCard | null> {
   return j.ok ? j.club : null;
 }
 
-export async function joinClub(card: ClubCard, name: string) {
+/** Joins a club on this device. Returns 'busy' when the club has had its share of new members today (try tomorrow). */
+export async function joinClub(card: ClubCard, name: string): Promise<'ok' | 'busy'> {
   const mine: MyClub = { code: card.code, name: card.name, country: card.country, city: card.city, title: card.title, points: card.points, joined: card.joined, joinedAt: Date.now() };
-  await saveClub(mine);
-  trackEvent('club_joined', card.name);
-  if (STAGING) return;                 // the testing copy never writes to the live club list
+  if (STAGING) { await saveClub(mine); return 'ok'; }   // the testing copy never writes to the live club list
   try {
     const r = await post({ type: 'clubjoin', code: card.code, device: await deviceId(), name: name.slice(0, 40) });
-    if (r.ok) await saveClub({ ...mine, joined: r.club.joined });
-  } catch { /* offline: the club still shows on this device */ }
+    if (r?.reason === 'busy') return 'busy';
+    await saveClub(r?.ok ? { ...mine, joined: r.club.joined } : mine);
+  } catch { await saveClub(mine); /* offline: the club still shows on this device */ }
+  trackEvent('club_joined', card.name);
+  return 'ok';
 }
 
 export async function leaveClub() {

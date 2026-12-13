@@ -14,6 +14,8 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [shareBook, setShareBook] = useState(true);
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -29,8 +31,8 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
     if (!card || busy) return;
     setBusy(true);
     const s = await getSettings();
-    await saveSettings({ ...s, onboarded: true, name: name.trim() || s.name });
-    await joinClub(card, name.trim());
+    if ((await joinClub(card, name.trim())) === 'busy') { setBusy(false); setFull(true); return; }
+    await saveSettings({ ...s, onboarded: true, name: name.trim() || s.name, ...(card.format === 'own' ? { shareReading: shareBook } : {}) });
     onDone(`Welcome to ${card.name} on Nouveau.`);
   }
 
@@ -73,19 +75,26 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
           <p class="text" style={{ marginTop: 16, fontSize: 16 }}>
             {where}{card.joined ? ` · ${card.joined} already on the app` : ''}
           </p>
-          <p class="text" style={{ marginTop: 12 }}>{clubsOn ? 'Your club\'s book of the month, events and quizzes, with reading tools and reminders, in one free app.' : 'The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.'}</p>
+          <p class="text" style={{ marginTop: 12 }}>{clubsOn && card.format === 'own' ? 'Your club\'s sessions, a reading timer and what everyone is reading, in one free app.' : clubsOn ? 'Your club\'s book of the month, events and quizzes, with reading tools and reminders, in one free app.' : 'The League table, reading tools and reminders in one place, with quarterly trivia between clubs coming soon.'}</p>
           <div class="field" style={{ marginTop: 24 }}>
             <label for="club-name">Your first name</label>
             <input id="club-name" class="input" autoComplete="given-name" placeholder="First name" required value={name}
               onInput={(e) => setName((e.target as HTMLInputElement).value)} />
           </div>
+          {clubsOn && card.format === 'own' && (
+            <label class="row" style={{ gap: 12, alignItems: 'flex-start', marginTop: 16, cursor: 'pointer' }}>
+              <input type="checkbox" checked={shareBook} onChange={(e) => setShareBook((e.target as HTMLInputElement).checked)} style={{ width: 22, height: 22, flex: 'none', marginTop: 2, accentColor: 'var(--club)' }} />
+              <span class="text" style={{ fontSize: 15 }}>Show my club the book I'm reading<span class="small" style={{ display: 'block' }}>You can change this any time in Settings.</span></span>
+            </label>
+          )}
           {current && <p class="small" style={{ marginTop: 12 }}>This moves you from {current.name} to {card.name}.</p>}
+          {full && <p class="small" role="alert" style={{ marginTop: 12, color: '#B4441A' }}>{card.name} has welcomed a lot of new members today. Please try again tomorrow.</p>}
           <div class="actions" style={{ justifyContent: 'flex-start' }}>
             <button class="btn" type="submit" disabled={busy || !name.trim()}>{busy ? 'Joining…' : `Join ${card.name}`}</button>
             <button type="button" class="btn btn-ghost" onClick={() => onDone()}>Not now</button>
           </div>
           <p class="small" style={{ marginTop: 16 }}>{!clubsOn ? 'Your club sees how many members use the app. Your reading stays on your phone.'
-            : card.format === 'own' ? "Your club sees your first name, the book you're reading and your reading time. You can hide your book in Settings. Your books themselves stay on your phone."
+            : card.format === 'own' ? "Your club sees your first name and, if you choose, the book you're reading. Your reading time only counts in the club's totals. Your books themselves stay on your phone."
             : "Your host sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone."}</p>
         </form>
       )}

@@ -480,14 +480,14 @@ function Members({ view, busy, act }: Props) {
           <span style={{ minWidth: 0 }}><span class="h3" style={{ fontWeight: 400, display: 'block' }}>{m.name}</span>
             {dupes.has(m.name) && m.joined ? <span class="small">Joined {formatDate(new Date(m.joined).toISOString().slice(0, 10))}</span> : null}</span>
           <span class="row" style={{ gap: 8, flex: 'none' }}>
-            {isOwnBooks(view.club) ? <span class="small">{(() => { const x = (view.shelf ?? []).find((y) => y.id === m.id); return x ? `${x.minutes} min this month` : 'No reading yet'; })()}</span>
+            {isOwnBooks(view.club) ? <span class="small">{(view.shelf ?? []).find((y) => y.id === m.id)?.active ? 'Read this month' : 'Not yet this month'}</span>
               : view.book ? (m.progress === null ? <span class="small">Not started</span> : <span class="member-prog"><Progress value={m.progress} /><span class="small">{pct(m.progress)}</span></span>) : null}
             <button class="btn btn-sm btn-ghost" aria-label={`Remove ${m.name}`} disabled={busy} onClick={() => setRemoving({ id: m.id, name: m.name })}>×</button>
           </span>
         </div>
       ))}</div> : <div class="card"><p class="text">No members yet. Share your members' link in your club's group chat.</p></div>}
       {!isOwnBooks(view.club) && view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app in 10% steps.</p>}
-      {isOwnBooks(view.club) && <p class="small" style={{ marginTop: 8 }}>Reading time this month, shared from each member's app. Members can hide which book they're reading.</p>}
+      {isOwnBooks(view.club) && <p class="small" style={{ marginTop: 8 }}>Whether each member has read this month. Individual reading time stays private; the club's totals are above.</p>}
       {removing && <ConfirmSheet title={`Remove ${removing.name}?`} text="They leave your club's page and leaderboard. If they still have your link they can join again; reply to your host email if you need a new link." action="Remove"
         onClose={() => setRemoving(null)} onConfirm={async () => { const r = removing; setRemoving(null); await act({ type: 'clubmember', op: 'remove', id: r.id }, `${r.name} removed`); }} />}
     </section>

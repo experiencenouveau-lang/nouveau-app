@@ -30,7 +30,7 @@ with sync_playwright() as p:
     h.screenshot(path='ux/50-host-own.png', full_page=True)
     # 2. Member joins and reads
     m=ctx(); m.goto(A+'#club='+C['code']); m.wait_for_timeout(2000)
-    ok("the book you're reading" in T(m), 'join screen says the club sees the book and reading time')
+    ok("if you choose, the book you're reading" in T(m) and m.locator('label:has-text("Show my club the book I\'m reading") input').is_checked(), 'join screen: share-my-book box, ticked by default')
     m.locator('input').first.fill('Esi'); m.locator('button:has-text("Join")').first.click(); m.wait_for_selector('.club-head', timeout=15000); m.wait_for_timeout(1000)
     t=T(m); ok('read with your club' in t and 'together' in t and 'reading now' in t, 'member: sessions, totals and reading now'); ok('book of the month' not in t and 'club quizzes' not in t, 'member: no shared book or quizzes')
     m.evaluate(PUT_BOOK)
@@ -42,18 +42,24 @@ with sync_playwright() as p:
     m.click('button:has-text("Finish")'); m.wait_for_timeout(300); m.fill('#tp','90'); m.click('button:has-text("Log it")'); m.wait_for_timeout(2500)
     ok('20 minutes logged' in T(m), 'session logged'); m.screenshot(path='ux/51-timer.png', full_page=True)
     m.goto(A+'#/club'); m.reload(); m.wait_for_timeout(3000); t=T(m)
-    ok('esi (you)' in t and 'things fall apart' in t and '20 min this month' in t, 'member: my book and minutes on the club shelf')
+    ok('esi (you)' in t and 'things fall apart' in t and "you've read 20 min this month" in t, 'member: my book on the shelf, my minutes only to me')
     m.screenshot(path='ux/52-member-own.png', full_page=True)
     m.goto(A+'#/'); m.wait_for_timeout(1500); t=T(m); ok('this month at lit circle lagos' in t and 'read together' in t, 'Home: the club\'s month'); ok('start a reading session' in t, 'Home: start a reading session')
     m.screenshot(path='ux/53-member-home-own.png', full_page=True)
     m.goto(A+'#/library'); m.wait_for_timeout(1500); ok('reading now' in T(m), 'Library: club shelf shows reading now')
+    # Forgotten timer: pauses at 90 minutes and asks
+    m.goto(A+'#/timer'); m.wait_for_timeout(1200); m.click('button:has-text("Start reading")'); m.wait_for_timeout(800)
+    m.evaluate("(()=>{const t=JSON.parse(localStorage.getItem('nv-timer')); t.started=Date.now()-5*3600e3; localStorage.setItem('nv-timer',JSON.stringify(t));})()")
+    m.reload(); m.wait_for_timeout(2500); t=T(m)
+    ok('still reading?' in t and '1:30:00' in m.inner_text('.timer-clock'), 'forgotten timer stops at 1:30:00 and asks ('+m.inner_text('.timer-clock')+')')
+    m.click('button:has-text("Finish and log")'); m.wait_for_timeout(300); m.click('button:has-text("Discard")'); m.wait_for_timeout(500)
     # 4. Privacy: hide my book
     m.goto(A+'#/settings'); m.wait_for_timeout(1200); m.locator('label:has-text("Show my book to my club") input').uncheck(); m.wait_for_timeout(2500)
     m.goto(A+'#/club'); m.reload(); m.wait_for_timeout(3000); t=T(m)
     ok('things fall apart' not in t and 'esi (you)' in t, 'book hidden from the club, minutes still count')
     # 5. Host sees reading time; Open League counts the reader
     h.reload(); h.wait_for_selector('#host-format', timeout=20000); h.wait_for_timeout(800); t=T(h)
-    ok('20 min this month' in t, 'host: member reading time')
+    ok('read this month' in t and '20 min' not in t.split('members')[-1], 'host: who read this month, no individual minutes')
     m.goto(A+'#/library/league'); m.wait_for_timeout(2000); ok('1 reading' in T(m) or 'reading' in T(m), 'Open League shows the club reading')
     # 6. Back to one book together
     h.click('#host-format button:has-text("One book together")'); h.wait_for_timeout(300); h.locator('.sheet button:has-text("Switch")').click(); h.wait_for_timeout(1800)
