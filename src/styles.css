@@ -492,3 +492,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 /* Side-by-side fields share the row instead of overflowing it (inputs have a wide intrinsic width). */
 .row > .field { min-width: 0; }
 .field > .input { width: 100%; min-width: 0; box-sizing: border-box; }
+.session.done .h3 s { text-decoration-thickness: 1.5px; }
+.session .details { grid-column: 1 / -1; color: var(--navy); font-size: 14px; }
+.session-notice { grid-column: 1 / -1; display: block; margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: var(--sky-tint); color: var(--navy); font-size: 14px; opacity: 1; }
+.session.past.done { opacity: 1; }
+.session.past.done > :not(.session-notice) { opacity: .55; }

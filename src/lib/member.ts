@@ -82,7 +82,7 @@ export const requestLink = (email: string) => api<{ ok: boolean }>({ action: 'se
 export interface RemoteContent {
   book: { title: string; author: string; blurb?: string; cover?: string };
   clubhouse?: string;
-  sessions: { date: string; label: string; time: string }[];
+  sessions: { date: string; label: string; time: string; link?: string }[];
   quizzes?: { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }[];
   events?: { date: string; time: string; title: string; chapter: string; venue: string; details: string; link: string }[];
   league?: LeagueClub[];

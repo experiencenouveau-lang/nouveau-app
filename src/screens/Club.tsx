@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useCatalogue } from '../lib/catalogue';
 import { useBooks, useMember } from '../lib/hooks';
 import { AddBookSheet, Cover, FooterIcon, LinkMembership } from '../components';
-import { ReadingPlan, SessionRow } from '../components-club';
+import { ReadingPlan, SessionList } from '../components-club';
 import { SITE_URL } from '../lib/member';
 import { useEffect } from 'preact/hooks';
 import { trackEvent } from '../lib/track';
@@ -57,7 +57,7 @@ export function Club() {
 
           <section class="section">
             <p class="eyebrow">Sessions</p>
-            <div>{current.sessions.map((s) => <SessionRow s={s} book={current} clubhouse={clubhouse} />)}</div>
+            <SessionList book={current} clubhouse={clubhouse} />
           </section>
         </>
       )}
