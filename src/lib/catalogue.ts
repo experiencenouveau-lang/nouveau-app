@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LeagueClub, RemoteContent, cacheContent, fetchContent, getCachedContent } from './member';
 import { parseSheetQuizzes, setRemoteQuizzes } from './quiz';
 
-export interface Session { date: string; label: string; time?: string }   // date: YYYY-MM-DD
+export interface Session { date: string; label: string; time?: string; details?: string; link?: string }   // date: YYYY-MM-DD; link: the session's own Clubhouse room
 export interface CatalogueBook {
   id: string;
   shelf: 'nouveau' | 'league';
@@ -31,7 +31,7 @@ const bundled: CatalogueBook[] = [
     current: true,
     sessions: [
       { date: '2026-12-13', label: 'Silent reading', time: '8:45 PM WAT' },
-      { date: '2026-12-20', label: 'Read-aloud' },
+      { date: '2026-12-20', label: 'Read-aloud day', time: '8:45 PM WAT', details: 'Chapters 16 to 19, read by Tobi, Rahma, Biebs and Tobi', link: 'https://www.clubhouse.com/i/secret-lives-of-baba-segis-wives-read-aloud/RerQvEBx' },
       { date: '2026-12-26', label: 'First meet' },
     ],
   },
@@ -127,7 +127,12 @@ function slug(t: string) { return t.toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 export function mergeRemote(base: CatalogueBook[], r: RemoteContent | null | undefined): CatalogueBook[] {
   if (!r?.book?.title) return base;
   const sessions: Session[] = r.sessions
-    .map((s) => ({ date: parseSheetDate(s.date) ?? '', label: s.label, time: /announced/i.test(s.time) ? undefined : s.time }))
+    .map((s) => {
+      // "Read-aloud day (Chapters 16 to 19, read by …)": the part in brackets shows as a second line.
+      const m = s.label.match(/^(.*?)\s*\((.+)\)\s*$/);
+      return { date: parseSheetDate(s.date) ?? '', label: m ? m[1] : s.label, details: m ? m[2] : undefined,
+        time: /announced/i.test(s.time) ? undefined : s.time, link: /^https:\/\//.test(s.link || '') ? s.link : undefined };
+    })
     .filter((s) => s.date)
     .sort((a, b) => a.date.localeCompare(b.date));
   const existing = base.find((b) => b.title.toLowerCase() === r.book.title.toLowerCase());
@@ -196,7 +201,43 @@ export function useCatalogue() {
 
 export function nextSession(list = catalogue, today = todayIso()) {
   return list.flatMap((b) => b.sessions.map((s) => ({ ...s, book: b })))
-    .filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+    .filter((s) => s.date >= today && sessionState(s) !== 'done').sort((a, b) => a.date.localeCompare(b.date))[0];
+}
+
+/** A session is on from its start for an hour, then done. One without a time is done after its day. */
+export function sessionState(s: Session, now = Date.now()): 'upcoming' | 'live' | 'done' {
+  const start = sessionStart(s);
+  if (start) {
+    const t = start.getTime();
+    return now >= t + 3600000 ? 'done' : now >= t ? 'live' : 'upcoming';
+  }
+  const [y, m, d] = s.date.split('-').map(Number);
+  return now >= new Date(y, m - 1, d + 1).getTime() ? 'done' : 'upcoming';
+}
+
+const nameOf = (s: Session) => s.label.replace(/\s+day$/i, '');
+const mondayOf = (d: Date) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
+
+/** "Silent reading is done, look forward to read-aloud next weekend." for the latest finished session. */
+export function doneNotice(sessions: Session[], now = Date.now()): { after: Session; text: string } | null {
+  const sorted = [...sessions].sort((a, b) => a.date.localeCompare(b.date));
+  const done = sorted.filter((s) => sessionState(s, now) === 'done');
+  const last = done[done.length - 1];
+  if (!last) return null;
+  const next = sorted.find((s) => sessionState(s, now) !== 'done');
+  const first = nameOf(last).charAt(0).toUpperCase() + nameOf(last).slice(1);
+  if (!next) return { after: last, text: `${first} is done. See you at the next session.` };
+  const today = new Date(now), [y, m, d] = next.date.split('-').map(Number), day = new Date(y, m - 1, d);
+  const days = Math.round((day.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+  const weekend = day.getDay() === 0 || day.getDay() === 6;
+  const weeks = Math.round((mondayOf(day) - mondayOf(today)) / (7 * 86400000));
+  const start = sessionStart(next);
+  const when = days === 0 ? (start && start.getHours() >= 17 ? 'tonight' : 'today')
+    : days === 1 ? 'tomorrow'
+    : weekend && weeks === 0 ? 'this weekend'
+    : weekend && weeks === 1 ? 'next weekend'
+    : `on ${formatDate(next.date)}`;
+  return { after: last, text: `${first} is done, look forward to ${nameOf(next).toLowerCase()} ${when}.` };
 }
 
 /** The leaderboard for a book closes at the end of its last session day (local time). */

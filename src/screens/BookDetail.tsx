@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { patchBook, removeBook } from '../lib/db';
 import { useCatalogue } from '../lib/catalogue';
-import { ReadingPlan, SessionRow } from '../components-club';
+import { ReadingPlan, SessionList } from '../components-club';
 import { go } from '../lib/router';
 import { IconBack } from '../lib/icons';
 import { ReviewsCard } from '../components-reviews';
@@ -121,7 +121,7 @@ export function ClubBookDetail({ id }: { id: string }) {
 
       <section class="section">
         <p class="eyebrow">Sessions</p>
-        <div>{c.sessions.map((s) => <SessionRow s={s} book={c} clubhouse={clubhouse} />)}</div>
+        <SessionList book={c} clubhouse={clubhouse} />
       </section>
 
       <section class="section"><ReviewsCard title={c.title} author={c.author} /></section>

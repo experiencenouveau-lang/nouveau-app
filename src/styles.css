@@ -568,3 +568,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 @media (min-width: 640px) { .format-grid { grid-template-columns: 1fr 1fr; } }
 .format-opt { text-align: left; cursor: pointer; font: inherit; color: inherit; min-height: 88px; }
 .format-opt.on { box-shadow: 0 0 0 2px var(--club, #28326F) inset; }
+.session.done .h3 s { text-decoration-thickness: 1.5px; }
+.session .details { grid-column: 1 / -1; color: var(--navy); font-size: 14px; }
+.session-notice { grid-column: 1 / -1; display: block; margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: var(--sky-tint); color: var(--navy); font-size: 14px; opacity: 1; }
+.session.past.done { opacity: 1; }
+.session.past.done > :not(.session-notice) { opacity: .55; }
