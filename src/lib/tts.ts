@@ -7,13 +7,24 @@
 // app's code when the screen locks. So instead of speaking one sentence at a time, we hand the speech engine
 // a long stretch of sentences in one go (it keeps working through them without our code), and play a silent
 // audio track so the phone treats Nouveau as an audio app and shows lock-screen controls.
+//
+// Expressive reading (council review 7, 15 Dec 2026): dialogue is marked so the player can read it in a second
+// voice, and headings, scene breaks and paragraph starts are marked for pacing. Still nothing leaves the device.
 import ePub, { Book as EpubBook, EpubCFI } from 'epubjs';
 import { getFile } from './db';
 
 export const CPS = 15;              // characters per second at 1x, used to turn text into a timeline
 const MAX_CHUNK = 220;              // long sentences are split so no single utterance is too long
 
-export interface Sent { text: string; sec: number; at: number; sn: Node; so: number; en: Node; eo: number }
+/** A piece of a sentence: q is true for dialogue (inside the book's quotation marks). */
+export interface Piece { t: string; q: boolean }
+export interface Sent {
+  text: string; sec: number; at: number; sn: Node; so: number; en: Node; eo: number;
+  parts?: Piece[];      // only when the sentence has dialogue in it
+  head?: boolean;       // a heading (chapter title and the like)
+  para?: boolean;       // first sentence of a paragraph
+  scene?: boolean;      // first sentence after a scene break
+}
 export interface TtsChapter { title: string; start: number }
 export interface TtsBook { epub: EpubBook; lang: string; sents: Sent[]; chapters: TtsChapter[]; total: number; secs: { section: any; doc: Document; first: number }[] }
 
@@ -48,10 +59,15 @@ function sentenceSpans(text: string, lang: string): [number, number][] {
 }
 
 /** Text blocks (paragraphs, headings…) of a chapter, each with the text nodes it is made of. */
-function blocks(body: Element): { text: string; nodes: { n: Text; at: number }[] }[] {
-  const res: { text: string; nodes: { n: Text; at: number }[] }[] = [];
+interface Block { text: string; nodes: { n: Text; at: number }[]; tag: string; brk: boolean }
+function blocks(body: Element): Block[] {
+  const res: Block[] = [];
+  let brk = false;
   let cur: { el: Element | null; text: string; nodes: { n: Text; at: number }[] } = { el: null, text: '', nodes: [] };
-  const flush = () => { if (cur.text.trim()) res.push({ text: cur.text, nodes: cur.nodes }); cur = { el: null, text: '', nodes: [] }; };
+  const flush = () => {
+    if (cur.text.trim()) { res.push({ text: cur.text, nodes: cur.nodes, tag: cur.el?.localName || '', brk }); brk = false; }
+    cur = { el: null, text: '', nodes: [] };
+  };
   const walk = (node: Node) => {
     for (let c = node.firstChild; c; c = c.nextSibling) {
       if (c.nodeType === 3) {
@@ -62,6 +78,7 @@ function blocks(body: Element): { text: string; nodes: { n: Text; at: number }[]
         const name = (c as Element).localName;
         if (SKIP.test(name)) continue;
         if (name === 'br') { cur.text += ' '; continue; }
+        if (name === 'hr') { flush(); brk = true; continue; }
         walk(c);
       }
     }
@@ -69,6 +86,72 @@ function blocks(body: Element): { text: string; nodes: { n: Text; at: number }[]
   walk(body);
   flush();
   return res;
+}
+
+/* ---------- dialogue ---------- */
+
+const LETTER = /[\p{L}\p{N}]/u;
+const OPEN_BEFORE = /[\s(\[\u2014\u2013\-\u201C"]/;
+const CLOSE_AFTER_PUNCT = /[.,!?;:\u2026\u2014\u2013\-]/;
+
+/** Which quotation marks the book uses for speech: curly double, or curly single (common in British editions). */
+export function quoteStyle(texts: string[]): 'double' | 'single' {
+  let dbl = 0, sgl = 0;
+  for (const t of texts) {
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === '\u201C' || c === '"') dbl++;
+      else if (c === '\u2018' && (i === 0 || OPEN_BEFORE.test(t[i - 1])) && i + 1 < t.length && !/\s/.test(t[i + 1])) sgl++;
+    }
+  }
+  return sgl > dbl ? 'single' : 'double';
+}
+
+/** Spans [start, end) of a paragraph that are dialogue, quotation marks included. Speech that runs to the end of
+ *  the paragraph without a closing mark (the usual style for speech over several paragraphs) counts to the end. */
+export function dialogueSpans(text: string, style: 'double' | 'single'): [number, number][] {
+  const out: [number, number][] = [];
+  let open = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i], prev = i ? text[i - 1] : ' ', next = i + 1 < text.length ? text[i + 1] : ' ';
+    if (style === 'double') {
+      if (open < 0 && (c === '\u201C' || c === '"')) open = i;
+      else if (open >= 0 && (c === '\u201D' || c === '"')) { out.push([open, i + 1]); open = -1; }
+      continue;
+    }
+    if (open < 0) {
+      if (c === '\u2018' && OPEN_BEFORE.test(prev) && !/\s/.test(next)) open = i;
+    } else if (c === '\u2019') {
+      if (LETTER.test(prev) && LETTER.test(next)) continue;                       // don't, Segi's
+      const rest = text.slice(i + 1).match(/^\s+(\S)/);
+      const plural = LETTER.test(prev) && !!rest && /\p{Ll}/u.test(rest[1]);       // the wives' room
+      if (!plural || CLOSE_AFTER_PUNCT.test(prev)) { out.push([open, i + 1]); open = -1; }
+    }
+  }
+  if (open >= 0) out.push([open, text.length]);
+  return out;
+}
+
+/** Splits a sentence [a, b) of a paragraph into narration and dialogue pieces. Undefined when it has no dialogue. */
+function piecesOf(text: string, a: number, b: number, spans: [number, number][]): Piece[] | undefined {
+  const cuts: { s: number; e: number; q: boolean }[] = [];
+  let p = a;
+  for (const [x, y] of spans) {
+    if (y <= a || x >= b) continue;
+    const s = Math.max(a, x), e = Math.min(b, y);
+    if (s > p) cuts.push({ s: p, e: s, q: false });
+    cuts.push({ s, e, q: true }); p = e;
+  }
+  if (!cuts.length) return undefined;
+  if (p < b) cuts.push({ s: p, e: b, q: false });
+  const out: Piece[] = [];
+  for (const c of cuts) {
+    const t = text.slice(c.s, c.e).replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    if (!LETTER.test(t)) { if (out.length) out[out.length - 1].t += t; continue; }   // stray marks join the piece before
+    if (out.length && out[out.length - 1].q === c.q) out[out.length - 1].t += ' ' + t; else out.push({ t, q: c.q });
+  }
+  return out.some((x) => x.q) ? out : undefined;
 }
 
 function locate(nodes: { n: Text; at: number }[], off: number, end = false): [Node, number] {
@@ -103,6 +186,8 @@ export async function openTtsBook(id: string): Promise<TtsBook | null> {
   const sents: Sent[] = [], chapters: TtsChapter[] = [], secs: TtsBook['secs'] = [];
   let chars = 0;
   const items: any[] = (epub.spine as any).spineItems || [];
+  // First pass: load every chapter's paragraphs, so the book's quotation style can be read from the whole book.
+  const loaded: { section: any; doc: Document; bl: Block[] }[] = [];
   for (const section of items) {
     if (section.linear === false || section.linear === 'no') continue;
     let doc: Document;
@@ -112,13 +197,28 @@ export async function openTtsBook(id: string): Promise<TtsBook | null> {
     } catch { continue; }
     const body = (doc as any).body || doc.querySelector('body');
     if (!body) continue;
+    loaded.push({ section, doc, bl: blocks(body) });
+  }
+  const style = quoteStyle(loaded.flatMap((x) => x.bl.map((b) => b.text)));
+  for (const { section, doc, bl } of loaded) {
     const first = sents.length;
-    for (const b of blocks(body)) {
+    let scene = false;
+    for (const b of bl) {
+      if (b.brk) scene = true;
+      if (!LETTER.test(b.text)) { scene = true; continue; }     // "* * *", "⁂" and similar scene breaks
+      const head = /^h[1-6]$/i.test(b.tag);
+      const spans = head ? [] : dialogueSpans(b.text, style);
+      let firstInBlock = true;
       for (const [a, e] of sentenceSpans(b.text, lang)) {
         const text = b.text.slice(a, e).replace(/\s+/g, ' ').trim();
-        if (!text || !/[\p{L}\p{N}]/u.test(text)) continue;
+        if (!text || !LETTER.test(text)) continue;
         const [sn, so] = locate(b.nodes, a), [en, eo] = locate(b.nodes, e, true);
-        sents.push({ text, sec: secs.length, at: chars, sn, so, en, eo });
+        const s: Sent = { text, sec: secs.length, at: chars, sn, so, en, eo };
+        const parts = spans.length ? piecesOf(b.text, a, e, spans) : undefined;
+        if (parts) s.parts = parts;
+        if (head) s.head = true;
+        if (firstInBlock) { s.para = true; firstInBlock = false; if (scene && sents.length > first) s.scene = true; scene = false; }
+        sents.push(s);
         chars += text.length + 1;
       }
     }

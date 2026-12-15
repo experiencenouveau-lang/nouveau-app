@@ -2,20 +2,21 @@
 // Plays an audiobook's parts back to back, saves the position, counts listening time and drives the lock screen.
 import { useEffect, useState } from 'preact/hooks';
 import { Book, addReadingSeconds, getBook, getCover, getPart, getSettings, patchBook, saveSettings } from './db';
-import { CPS, TtsBook, getVoices, openTtsBook, pointCfi, rangeCfi, rankVoices, sentenceAtCfi, sentenceAtTime, silentWavUrl, ttsSupported } from './tts';
+import { CPS, Sent, TtsBook, getVoices, openTtsBook, pointCfi, rangeCfi, rankVoices, sentenceAtCfi, sentenceAtTime, silentWavUrl, ttsSupported } from './tts';
 import { trackEvent } from './track';
 
 export interface PlayerState {
   book: Book | null; playing: boolean; pos: number; total: number; speed: number; loading: boolean;
   sleepAt: number | null; sleepChapter: boolean; chapter: number; chapters: { title: string; start: number }[]; error: string;
   tts: boolean; sentenceCfi: string; sentencePoint: string; voice: string;   // EPUB read aloud by the phone's voice
+  expressive: boolean; dialogueVoice: string;                                 // expressive reading (council review 7)
 }
 export const SPEEDS = [0.8, 1, 1.15, 1.25, 1.5, 1.75, 2];
 
 const audio = typeof Audio !== 'undefined' ? new Audio() : (null as unknown as HTMLAudioElement);
 if (audio) { audio.preload = 'auto'; audio.setAttribute('playsinline', ''); }
 let urls: string[] = [], offsets: number[] = [], part = 0, coverUrl = '';
-let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '', tts: false, sentenceCfi: '', sentencePoint: '', voice: '' };
+let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '', tts: false, sentenceCfi: '', sentencePoint: '', voice: '', expressive: true, dialogueVoice: '' };
 const subs = new Set<(s: PlayerState) => void>();
 const emit = (patch: Partial<PlayerState>) => { st = { ...st, ...patch }; subs.forEach((f) => f(st)); };
 
@@ -23,6 +24,8 @@ const emit = (patch: Partial<PlayerState>) => { st = { ...st, ...patch }; subs.f
 let mode: 'audio' | 'tts' = 'audio';
 let tb: TtsBook | null = null, idx = 0, gen = 0, silentUrl = '', pausing = false, finishedAll = false;
 let voice: SpeechSynthesisVoice | null = null;
+let expressive = true, dlgVoice: SpeechSynthesisVoice | null = null, dlgChoice = '';
+const MAX_UTTER = 1000;   // expressive reading splits some sentences; the queued stretch never exceeds this many
 const posOf = (i: number) => (tb && tb.sents[i] ? tb.sents[i].at / CPS : 0);
 
 const globalPos = () => (mode === 'tts' ? posOf(idx) : (offsets[part] ?? 0) + (audio.currentTime || 0));
@@ -240,13 +243,15 @@ async function loadTts(b: Book) {
   const [voices, s] = await Promise.all([getVoices(), getSettings()]);
   const ranked = rankVoices(voices, tb.lang);
   voice = ranked.find((v) => v.voiceURI === s.ttsVoice) ?? ranked[0] ?? null;
+  expressive = s.ttsExpressive !== false; dlgChoice = s.ttsDialogueVoice || '';
+  dlgVoice = dialogueVoiceFrom(ranked);
   let start = sentenceAtCfi(tb, b.cfi);
   if (start < 0) start = b.progress ? sentenceAtTime(tb, b.progress * tb.total) : 0;
   idx = b.finishedAt && b.progress >= 1 ? 0 : start; finishedAll = false;
   coverUrl && URL.revokeObjectURL(coverUrl);
   const cover = b.hasCover ? await getCover(b.id) : undefined;
   coverUrl = cover ? URL.createObjectURL(cover) : '';
-  emit({ total: tb.total, chapters: tb.chapters, speed: b.speed || 1, loading: false, voice: voice?.name ?? '' });
+  emit({ total: tb.total, chapters: tb.chapters, speed: b.speed || 1, loading: false, voice: voice?.name ?? '', expressive, dialogueVoice: dlgVoice?.name ?? '' });
   showSentence();
   setMediaSession(b);
 }
@@ -272,15 +277,52 @@ function speakFrom(i: number) {
     let c = 0, k = i; while (k < end && c < budget) { c += sents[k].text.length + 1; k++; }
     end = Math.max(i + 1, k);
   }
+  // Build the stretch first, so the last utterance (which hands over to the next stretch) is known.
+  const queue: { u: SpeechSynthesisUtterance; k: number }[] = [];
   for (let k = i; k < end; k++) {
-    const u = new SpeechSynthesisUtterance(sents[k].text);
-    u.rate = st.speed;
-    if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = tb.lang;
-    u.onstart = () => { if (g === gen) onSentence(k); };
-    if (k === end - 1) u.onend = () => { if (g === gen) onStretchEnd(end); };
-    u.onerror = (e) => { if (g === gen && e.error !== 'interrupted' && e.error !== 'canceled' && k === end - 1) onStretchEnd(end); };
-    speechSynthesis.speak(u);
+    const lines = linesFor(sents[k]);
+    if (k > i && queue.length + lines.length > MAX_UTTER) { end = k; break; }
+    lines.forEach((l, j) => {
+      const u = new SpeechSynthesisUtterance(l.text);
+      u.rate = l.rate; u.pitch = l.pitch;
+      if (l.voice) { u.voice = l.voice; u.lang = l.voice.lang; } else u.lang = tb!.lang;
+      if (j === 0) u.onstart = () => { if (g === gen) onSentence(k); };
+      queue.push({ u, k });
+    });
   }
+  const last = queue[queue.length - 1];
+  if (last) {
+    last.u.onend = () => { if (g === gen) onStretchEnd(end); };
+    last.u.onerror = (e) => { if (g === gen && e.error !== 'interrupted' && e.error !== 'canceled') onStretchEnd(end); };
+  }
+  for (const q of queue) speechSynthesis.speak(q.u);
+}
+
+/** How one sentence is spoken. Plain reading: one line in the chosen voice, exactly as before expressive reading.
+ *  Expressive: dialogue in the dialogue voice, headings a little slower with a full stop, exclamations a little
+ *  quicker and brighter, trailing-off lines (… or a dash) a little slower. */
+export function linesFor(s: Sent): { text: string; voice: SpeechSynthesisVoice | null; rate: number; pitch: number }[] {
+  const base = st.speed;
+  if (!expressive) return [{ text: s.text, voice, rate: base, pitch: 1 }];
+  const pieces = s.parts ?? [{ t: s.text, q: false }];
+  return pieces.map((p) => {
+    let text = p.t, rate = base, pitch = 1, v = voice;
+    if (s.head) { rate *= 0.9; if (!/[.!?\u2026:]["'\u201D\u2019)\]]*$/.test(text)) text += '.'; }
+    if (p.q) { if (dlgVoice) v = dlgVoice; else pitch = 1.1; }
+    const tail = text.replace(/["'\u201D\u2019)\]\s]+$/, '');
+    if (/!$/.test(tail)) { rate *= 1.07; pitch *= 1.04; }
+    else if (/(\u2026|\.\.\.|\u2014|\u2013)$/.test(tail)) rate *= 0.92;
+    return { text, voice: v, rate: Math.round(rate * 100) / 100, pitch: Math.round(pitch * 100) / 100 };
+  });
+}
+
+/** The voice for dialogue: the member's choice, or the best other voice in the narrator's language. */
+function dialogueVoiceFrom(ranked: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  const picked = dlgChoice ? ranked.find((v) => v.voiceURI === dlgChoice) : undefined;
+  if (picked) return picked;
+  const others = ranked.filter((v) => v.voiceURI !== voice?.voiceURI && v.name !== voice?.name);
+  const sameLocale = others.find((v) => voice && v.lang.toLowerCase() === voice.lang.toLowerCase());
+  return sameLocale ?? others[0] ?? null;
 }
 
 function onSentence(k: number) {
@@ -312,7 +354,24 @@ export async function setVoice(uri: string) {
   const all = await getVoices();
   voice = all.find((v) => v.voiceURI === uri) ?? voice;
   const s = await getSettings(); await saveSettings({ ...s, ttsVoice: uri });
-  emit({ voice: voice?.name ?? '' });
+  if (!dlgChoice || dlgVoice?.voiceURI === voice?.voiceURI) dlgVoice = dialogueVoiceFrom(rankVoices(all, tb?.lang || 'en'));
+  emit({ voice: voice?.name ?? '', dialogueVoice: dlgVoice?.name ?? '' });
+  if (mode === 'tts' && st.playing) speakFrom(idx);
+}
+/** Expressive reading on or off (this device only). Off reads exactly as before. */
+export async function setExpressive(on: boolean) {
+  expressive = on;
+  const s = await getSettings(); await saveSettings({ ...s, ttsExpressive: on });
+  emit({ expressive: on });
+  trackEvent(on ? 'tts_expressive_on' : 'tts_expressive_off');
+  if (mode === 'tts' && st.playing) speakFrom(idx);
+}
+/** The voice for dialogue ('' = automatic). */
+export async function setDialogueVoice(uri: string) {
+  dlgChoice = uri;
+  const s = await getSettings(); await saveSettings({ ...s, ttsDialogueVoice: uri || undefined });
+  dlgVoice = dialogueVoiceFrom(rankVoices(await getVoices(), tb?.lang || 'en'));
+  emit({ dialogueVoice: dlgVoice?.name ?? '' });
   if (mode === 'tts' && st.playing) speakFrom(idx);
 }
 /** Says one line in a voice, for trying voices out. */
@@ -325,4 +384,4 @@ export function previewVoice(uri: string, text: string) {
 }
 
 // Test hook (read-only): lets automated tests look at the read-aloud position.
-if (typeof window !== 'undefined') (window as any).__nvTts = { get tb() { return tb; }, get idx() { return idx; }, pointCfi, rangeCfi, sentenceAtCfi };
+if (typeof window !== 'undefined') (window as any).__nvTts = { get tb() { return tb; }, get idx() { return idx; }, pointCfi, rangeCfi, sentenceAtCfi, linesFor };

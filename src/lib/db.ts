@@ -43,6 +43,8 @@ export interface Settings {
   pageFlip?: boolean;          // page-turn effect, on unless turned off
   reminders?: { days: number[]; time: string; minutes: number; inApp: boolean };
   ttsVoice?: string;
+  ttsExpressive?: boolean;      // expressive read-aloud, on unless turned off (this device only, not synced)
+  ttsDialogueVoice?: string;    // voice for dialogue; empty = automatic (this device only, not synced)
   shareStats?: boolean;         // opt-in anonymous reading stats (off by default)           // read-aloud voice on this device (voices differ by device, so not synced)
 }
 

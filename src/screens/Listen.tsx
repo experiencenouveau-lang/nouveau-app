@@ -3,7 +3,7 @@ import { Cover, Progress } from '../components';
 import { Back } from './BookDetail';
 import { useBooks } from '../lib/hooks';
 import { fmtTime } from '../lib/audio';
-import { bookVoices, load, nextSpeed, previewVoice, seek, setSleep, setVoice, skip, toggle, usePlayer } from '../lib/player';
+import { bookVoices, load, nextSpeed, previewVoice, seek, setDialogueVoice, setExpressive, setSleep, setVoice, skip, toggle, usePlayer } from '../lib/player';
 import { getSettings } from '../lib/db';
 import { useHasLocalFile } from '../components-sync';
 
@@ -20,7 +20,8 @@ export function Listen({ id }: { id: string }) {
   const [sheet, setSheet] = useState<'' | 'sleep' | 'chapters' | 'voice'>('');
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [chosen, setChosen] = useState('');
-  useEffect(() => { if (sheet === 'voice') { bookVoices().then(setVoices); getSettings().then((s) => setChosen(s.ttsVoice || '')); } }, [sheet]);
+  const [dlgChosen, setDlgChosen] = useState('');
+  useEffect(() => { if (sheet === 'voice') { bookVoices().then(setVoices); getSettings().then((s) => { setChosen(s.ttsVoice || ''); setDlgChosen(s.ttsDialogueVoice || ''); }); } }, [sheet]);
   const [drag, setDrag] = useState<number | null>(null);
 
   useEffect(() => { if (hasFile) load(id); }, [id, hasFile]);
@@ -83,7 +84,25 @@ export function Listen({ id }: { id: string }) {
           <div class="sheet" role="dialog" aria-modal="true">
             {sheet === 'voice' ? <>
               <p class="h3">Voice</p>
-              <p class="small" style={{ marginTop: 4 }}>These are the voices on this device. On iPhone, better voices are free to download in Settings › Accessibility › Spoken Content › Voices (pick one marked Enhanced or Premium), then come back here.</p>
+              <div class="row" style={{ justifyContent: 'space-between', marginTop: 10, gap: 12 }}>
+                <span class="text">Expressive reading</span>
+                <button class="switch" role="switch" aria-checked={p.expressive} aria-label="Expressive reading" onClick={() => setExpressive(!p.expressive)}><span /></button>
+              </div>
+              <p class="small" style={{ marginTop: 4 }}>{p.expressive
+                ? `Dialogue is read in a second voice${p.dialogueVoice ? ` (${p.dialogueVoice})` : ''}, and the pace follows the punctuation. Turn it off for one steady voice.`
+                : 'One steady voice for the whole book. Turn it on to hear dialogue in a second voice.'}</p>
+              {p.expressive && voices.length > 1 && (
+                <label class="small" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
+                  <span>Dialogue voice</span>
+                  <select value={dlgChosen} style={{ maxWidth: '60%', font: 'inherit', padding: '6px 8px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', color: 'var(--navy)' }}
+                    onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setDlgChosen(v); setDialogueVoice(v); }}>
+                    <option value="">Automatic</option>
+                    {voices.map((v) => <option value={v.voiceURI}>{v.name}</option>)}
+                  </select>
+                </label>
+              )}
+              <p class="h3" style={{ marginTop: 18, fontSize: '1rem' }}>Narrator</p>
+              <p class="small" style={{ marginTop: 4 }}>These are the voices on this device. Better voices are free to download, then come back here. iPhone: Settings › Accessibility › Spoken Content › Voices › English, and pick one marked Enhanced or Premium. Android: search Settings for Text-to-speech, choose Speech Services by Google, and install the voice data for your language.</p>
               <div class="choice-list chapters">
                 {voices.length ? voices.map((v, i) => (
                   <div class={`choice-row voice-row${(chosen ? v.voiceURI === chosen : i === 0) ? ' on' : ''}`}>
