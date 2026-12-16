@@ -91,6 +91,8 @@ export function Listen({ id }: { id: string }) {
               <p class="small" style={{ marginTop: 4 }}>{p.expressive
                 ? `Dialogue is read in a second voice${p.dialogueVoice ? ` (${p.dialogueVoice})` : ''}, and the pace follows the punctuation. Turn it off for one steady voice.`
                 : 'One steady voice for the whole book. Turn it on to hear dialogue in a second voice.'}</p>
+              {p.expressive && p.marks === 'on' && <p class="small" style={{ marginTop: 4 }}>Character voices are on for this book: each character keeps their own voice and tone.</p>}
+              {p.expressive && p.marks === 'edition' && <p class="small" style={{ marginTop: 4 }}>Your copy is a different edition from the one Nouveau marked, so character voices are off. Dialogue still gets a second voice.</p>}
               {p.expressive && voices.length > 1 && (
                 <label class="small" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }}>
                   <span>Dialogue voice</span>

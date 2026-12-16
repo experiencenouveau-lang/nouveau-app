@@ -2,3 +2,7 @@ node_modules
 dist
 .DS_Store
 dist-staging
+
+# Director pass: never commit the book or the worksheet
+scripts/director/work/
+*.epub

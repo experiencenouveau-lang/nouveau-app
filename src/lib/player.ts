@@ -4,19 +4,22 @@ import { useEffect, useState } from 'preact/hooks';
 import { Book, addReadingSeconds, getBook, getCover, getPart, getSettings, patchBook, saveSettings } from './db';
 import { CPS, Sent, TtsBook, getVoices, openTtsBook, pointCfi, rangeCfi, rankVoices, sentenceAtCfi, sentenceAtTime, silentWavUrl, ttsSupported } from './tts';
 import { trackEvent } from './track';
+import { Mark, SHARE_PITCH, emotionShape, matchMarks, speakersByFrequency } from './marks';
+import { marksFor } from '../data/marks';
 
 export interface PlayerState {
   book: Book | null; playing: boolean; pos: number; total: number; speed: number; loading: boolean;
   sleepAt: number | null; sleepChapter: boolean; chapter: number; chapters: { title: string; start: number }[]; error: string;
   tts: boolean; sentenceCfi: string; sentencePoint: string; voice: string;   // EPUB read aloud by the phone's voice
   expressive: boolean; dialogueVoice: string;                                 // expressive reading (council review 7)
+  marks: '' | 'on' | 'edition';                                               // director marks (review 7, Level 2): on, or off because the copy is another edition
 }
 export const SPEEDS = [0.8, 1, 1.15, 1.25, 1.5, 1.75, 2];
 
 const audio = typeof Audio !== 'undefined' ? new Audio() : (null as unknown as HTMLAudioElement);
 if (audio) { audio.preload = 'auto'; audio.setAttribute('playsinline', ''); }
 let urls: string[] = [], offsets: number[] = [], part = 0, coverUrl = '';
-let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '', tts: false, sentenceCfi: '', sentencePoint: '', voice: '', expressive: true, dialogueVoice: '' };
+let st: PlayerState = { book: null, playing: false, pos: 0, total: 0, speed: 1, loading: false, sleepAt: null, sleepChapter: false, chapter: 0, chapters: [], error: '', tts: false, sentenceCfi: '', sentencePoint: '', voice: '', expressive: true, dialogueVoice: '', marks: '' };
 const subs = new Set<(s: PlayerState) => void>();
 const emit = (patch: Partial<PlayerState>) => { st = { ...st, ...patch }; subs.forEach((f) => f(st)); };
 
@@ -25,6 +28,8 @@ let mode: 'audio' | 'tts' = 'audio';
 let tb: TtsBook | null = null, idx = 0, gen = 0, silentUrl = '', pausing = false, finishedAll = false;
 let voice: SpeechSynthesisVoice | null = null;
 let expressive = true, dlgVoice: SpeechSynthesisVoice | null = null, dlgChoice = '';
+let marks: (Mark | undefined)[] | null = null, speakerOrder: string[] = [], speakerHint = new Map<string, 'low' | 'high' | undefined>();
+let ranked: SpeechSynthesisVoice[] = [];
 const MAX_UTTER = 1000;   // expressive reading splits some sentences; the queued stretch never exceeds this many
 const posOf = (i: number) => (tb && tb.sents[i] ? tb.sents[i].at / CPS : 0);
 
@@ -241,17 +246,28 @@ async function loadTts(b: Book) {
   if (!tb) { emit({ loading: false, error: 'missing' }); return; }
   if (!tb.sents.length) { emit({ loading: false, error: 'empty' }); return; }
   const [voices, s] = await Promise.all([getVoices(), getSettings()]);
-  const ranked = rankVoices(voices, tb.lang);
+  ranked = rankVoices(voices, tb.lang);
   voice = ranked.find((v) => v.voiceURI === s.ttsVoice) ?? ranked[0] ?? null;
   expressive = s.ttsExpressive !== false; dlgChoice = s.ttsDialogueVoice || '';
   dlgVoice = dialogueVoiceFrom(ranked);
+  // Director marks, if Nouveau has made them for this book. Matched to this copy by fingerprint only.
+  marks = null; speakerOrder = []; speakerHint = new Map();
+  let marksState: PlayerState['marks'] = '';
+  try {
+    const file = await marksFor(b.title, b.author);
+    if (file) {
+      const m = matchMarks(tb.sents.map((x) => x.text), file);
+      if (m.on) { marks = m.byIndex; speakerOrder = speakersByFrequency(file); file.speakers.forEach((x) => speakerHint.set(x.id, x.p)); marksState = 'on'; }
+      else marksState = 'edition';
+    }
+  } catch { marks = null; }
   let start = sentenceAtCfi(tb, b.cfi);
   if (start < 0) start = b.progress ? sentenceAtTime(tb, b.progress * tb.total) : 0;
   idx = b.finishedAt && b.progress >= 1 ? 0 : start; finishedAll = false;
   coverUrl && URL.revokeObjectURL(coverUrl);
   const cover = b.hasCover ? await getCover(b.id) : undefined;
   coverUrl = cover ? URL.createObjectURL(cover) : '';
-  emit({ total: tb.total, chapters: tb.chapters, speed: b.speed || 1, loading: false, voice: voice?.name ?? '', expressive, dialogueVoice: dlgVoice?.name ?? '' });
+  emit({ total: tb.total, chapters: tb.chapters, speed: b.speed || 1, loading: false, voice: voice?.name ?? '', expressive, dialogueVoice: dlgVoice?.name ?? '', marks: marksState });
   showSentence();
   setMediaSession(b);
 }
@@ -280,7 +296,7 @@ function speakFrom(i: number) {
   // Build the stretch first, so the last utterance (which hands over to the next stretch) is known.
   const queue: { u: SpeechSynthesisUtterance; k: number }[] = [];
   for (let k = i; k < end; k++) {
-    const lines = linesFor(sents[k]);
+    const lines = linesFor(sents[k], marks?.[k]);
     if (k > i && queue.length + lines.length > MAX_UTTER) { end = k; break; }
     lines.forEach((l, j) => {
       const u = new SpeechSynthesisUtterance(l.text);
@@ -301,19 +317,40 @@ function speakFrom(i: number) {
 /** How one sentence is spoken. Plain reading: one line in the chosen voice, exactly as before expressive reading.
  *  Expressive: dialogue in the dialogue voice, headings a little slower with a full stop, exclamations a little
  *  quicker and brighter, trailing-off lines (… or a dash) a little slower. */
-export function linesFor(s: Sent): { text: string; voice: SpeechSynthesisVoice | null; rate: number; pitch: number }[] {
+export function linesFor(s: Sent, mark?: Mark): { text: string; voice: SpeechSynthesisVoice | null; rate: number; pitch: number }[] {
   const base = st.speed;
   if (!expressive) return [{ text: s.text, voice, rate: base, pitch: 1 }];
-  const pieces = s.parts ?? [{ t: s.text, q: false }];
+  // Director marks (Level 2): who speaks and how. A sentence the marks say is spoken but that has no quotation
+  // marks is read whole in the speaker's voice; a sentence marked narrator reads its quotes in the narrator's voice.
+  const speaking = !!mark && mark.sp !== 'n';
+  const pieces = s.parts ?? [{ t: s.text, q: speaking }];
+  const shape = mark ? emotionShape(mark.em, mark.st) : { rate: 1, pitch: 1 };
+  const hasQuote = pieces.some((p) => p.q);
   return pieces.map((p) => {
     let text = p.t, rate = base, pitch = 1, v = voice;
     if (s.head) { rate *= 0.9; if (!/[.!?\u2026:]["'\u201D\u2019)\]]*$/.test(text)) text += '.'; }
-    if (p.q) { if (dlgVoice) v = dlgVoice; else pitch = 1.1; }
+    if (mark) {
+      if (p.q && speaking) { const sv = speakerVoice(mark.sp); v = sv.voice; pitch = sv.pitch; }
+      if (p.q || !hasQuote) { rate *= shape.rate; pitch *= shape.pitch; }
+    } else if (p.q) { if (dlgVoice) v = dlgVoice; else pitch = 1.1; }
     const tail = text.replace(/["'\u201D\u2019)\]\s]+$/, '');
     if (/!$/.test(tail)) { rate *= 1.07; pitch *= 1.04; }
     else if (/(\u2026|\.\.\.|\u2014|\u2013)$/.test(tail)) rate *= 0.92;
+    if (mark) pitch = Math.min(1.3, Math.max(0.78, pitch));   // keep character voices inside what phone voices handle well
     return { text, voice: v, rate: Math.round(rate * 100) / 100, pitch: Math.round(pitch * 100) / 100 };
   });
+}
+
+/** A character's voice under director marks: the busiest speaker gets the dialogue voice (the member's choice or
+ *  automatic), the next ones the other voices on the device; when voices run out, speakers share with a pitch shift. */
+function speakerVoice(sp: string): { voice: SpeechSynthesisVoice | null; pitch: number } {
+  const i = Math.max(0, speakerOrder.indexOf(sp));
+  const pool: SpeechSynthesisVoice[] = [];
+  if (dlgVoice) pool.push(dlgVoice);
+  for (const v of ranked) if (v.voiceURI !== voice?.voiceURI && !pool.some((x) => x.voiceURI === v.voiceURI) && v.lang.slice(0, 2) === (voice?.lang ?? tb?.lang ?? 'en').slice(0, 2)) pool.push(v);
+  const hint = speakerHint.get(sp), adj = hint === 'low' ? 0.92 : hint === 'high' ? 1.08 : 1;
+  if (!pool.length) return { voice, pitch: SHARE_PITCH[(i + 1) % SHARE_PITCH.length] * adj };
+  return { voice: pool[i % pool.length], pitch: SHARE_PITCH[Math.floor(i / pool.length) % SHARE_PITCH.length] * adj };
 }
 
 /** The voice for dialogue: the member's choice, or the best other voice in the narrator's language. */
@@ -354,6 +391,7 @@ export async function setVoice(uri: string) {
   const all = await getVoices();
   voice = all.find((v) => v.voiceURI === uri) ?? voice;
   const s = await getSettings(); await saveSettings({ ...s, ttsVoice: uri });
+  ranked = rankVoices(all, tb?.lang || 'en');
   if (!dlgChoice || dlgVoice?.voiceURI === voice?.voiceURI) dlgVoice = dialogueVoiceFrom(rankVoices(all, tb?.lang || 'en'));
   emit({ voice: voice?.name ?? '', dialogueVoice: dlgVoice?.name ?? '' });
   if (mode === 'tts' && st.playing) speakFrom(idx);
@@ -384,4 +422,6 @@ export function previewVoice(uri: string, text: string) {
 }
 
 // Test hook (read-only): lets automated tests look at the read-aloud position.
-if (typeof window !== 'undefined') (window as any).__nvTts = { get tb() { return tb; }, get idx() { return idx; }, pointCfi, rangeCfi, sentenceAtCfi, linesFor };
+if (typeof window !== 'undefined') (window as any).__nvTts = { get tb() { return tb; }, get idx() { return idx; }, pointCfi, rangeCfi, sentenceAtCfi, linesFor, get marks() { return marks; },
+  /** For the director pass only, run locally on the lawful copy: sentence index and text (never published). */
+  worksheet() { return tb ? tb.sents.map((s, i) => ({ i, text: s.text, q: !!s.parts?.some((p) => p.q), head: !!s.head })) : []; } };
