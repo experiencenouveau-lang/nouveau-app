@@ -84,9 +84,11 @@ const mrzText = (s: string) => s.toUpperCase().normalize('NFD').replace(/[^A-Z0-
 const pad = (s: string, n: number) => (s + '<'.repeat(n)).slice(0, n);
 
 export function booksRead(books: Book[] | null) {
-  const done = (books ?? []).filter((b) => b.finishedAt);
+  // A book counts once it has been finished at least once, so a reread never lowers the total.
+  const finishes = (b: Book) => [...(b.pastFinishes ?? []), ...(b.finishedAt ? [b.finishedAt] : [])];
+  const done = (books ?? []).filter((b) => finishes(b).length > 0);
   const year = new Date().getFullYear();
-  return { total: done.length, thisYear: done.filter((b) => new Date(b.finishedAt!).getFullYear() === year).length };
+  return { total: done.length, thisYear: done.filter((b) => finishes(b).some((t) => new Date(t).getFullYear() === year)).length };
 }
 
 /** Reader's passport: the member's data page, styled like a passport biodata page. */

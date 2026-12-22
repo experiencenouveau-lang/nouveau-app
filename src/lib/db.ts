@@ -23,6 +23,7 @@ export interface Book {
   addedAt: number;
   lastReadAt?: number;
   finishedAt?: number;
+  pastFinishes?: number[];   // finish dates of earlier reads, kept when the member reads the book again
   u?: number;                // last change (ms), for sync between devices
   fileHash?: string;         // fingerprint of the book or audio file, to recognise it on another device
   fileSize?: number;

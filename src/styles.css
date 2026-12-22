@@ -255,7 +255,7 @@ img { display: block; max-width: 100%; }
 .status { font-size: 13px; font-weight: 500; }
 .status.on-track, .status.done { color: #1F6E99; }
 .status.close { color: var(--muted); }
-.status.behind { color: #B4441A; }
+.status.behind { color: var(--muted); }
 
 /* Reader hint */
 .hint { position: absolute; inset: 0; z-index: 8; display: grid; grid-template-columns: 30% 40% 30%; background: rgba(20,26,61,0.72); color: #fff; }
@@ -497,3 +497,12 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .session-notice { grid-column: 1 / -1; display: block; margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: var(--sky-tint); color: var(--navy); font-size: 14px; opacity: 1; }
 .session.past.done { opacity: 1; }
 .session.past.done > :not(.session-notice) { opacity: .55; }
+
+/* Sign-in: "You're in" moment */
+.signed-in { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 12px; background: #fff; color: var(--navy); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(20,26,61,.14); max-width: calc(100vw - 32px); }
+.signed-in .h3 { margin: 0; }
+.done-ring { flex: none; }
+.done-ring-arc { stroke-dasharray: 126; stroke-dashoffset: 126; animation: ring-fill .6s ease-out forwards; }
+.done-ring-tick { stroke-dasharray: 26; stroke-dashoffset: 26; animation: ring-fill .3s ease-out .5s forwards; }
+@keyframes ring-fill { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .done-ring-arc, .done-ring-tick { animation: none; stroke-dashoffset: 0; } }
