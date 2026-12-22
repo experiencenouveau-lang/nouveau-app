@@ -58,7 +58,7 @@ export function QuizPlay({ id }: { id: string }) {
 
   if (!quiz) return <div class="page"><p class="text">Quiz not found.</p><a class="link" href="#/club">Back to Club</a></div>;
   const mine = books?.find((b) => b.catalogueId === quiz.bookId);
-  if (books && (!mine || mine.progress < quiz.unlockAt)) {
+  if (books && (!mine || (mine.progress < quiz.unlockAt && !mine.pastFinishes?.length))) {
     return (
       <div class="page">
         <button class="row small" style={{ gap: 4, marginBottom: 24 }} onClick={() => go('/club')}><span style={{ width: 18, height: 18, display: 'inline-flex' }}><IconBack /></span> Club</button>

@@ -108,7 +108,7 @@ export function Club() {
         {sets.length ? (
           <div class="quiz-list">
             {sets.map((q) => {
-              const open = !!mine && progress >= q.unlockAt;
+              const open = !!mine && (progress >= q.unlockAt || !!mine.pastFinishes?.length);
               const r = results[q.id];
               return (
                 <a class={`card quiz-card ${open ? '' : 'locked'}`} href={`#/quiz/${encodeURIComponent(q.id)}`}>

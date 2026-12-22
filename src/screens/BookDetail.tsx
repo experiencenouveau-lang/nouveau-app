@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
-import { patchBook, removeBook } from '../lib/db';
+import { Book, patchBook, removeBook } from '../lib/db';
 import { useCatalogue } from '../lib/catalogue';
 import { ReadingPlan, SessionList } from '../components-club';
 import { go } from '../lib/router';
@@ -62,7 +62,10 @@ export function BookDetail({ id }: { id: string }) {
                   {ttsSupported() && <a class="btn btn-ghost" href={`#/listen/${book.id}`}>Listen</a>}
                 </>}
             {book.finishedAt
-              ? <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: undefined })}>Mark as reading</button>
+              ? <>
+                <button class="btn btn-ghost" onClick={() => patchBook(book.id, readAgainPatch(book))}>Read again</button>
+                <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: undefined })}>Mark as reading</button>
+              </>
               : <button class="btn btn-ghost" onClick={() => patchBook(book.id, { finishedAt: Date.now(), progress: 1, currentPage: book.totalPages ?? book.currentPage })}>Mark as finished</button>}
           </div>
           {hasFile !== false && <p class="small" style={{ marginTop: 16 }}>{book.kind === 'epub' ? 'Book file stored on this device. Your place syncs to your other devices.' : book.kind === 'audio' ? 'Audio file stored on this device. Your place syncs to your other devices.' : 'Reading elsewhere. Progress logged by page.'}</p>}
@@ -130,4 +133,15 @@ export function ClubBookDetail({ id }: { id: string }) {
       {adding && <AddBookSheet onClose={() => setAdding(false)} shelf="nouveau" catalogueId={c.id} presetTitle={c.title} presetAuthor={c.author} coverUrl={c.coverUrl} preferElsewhere />}
     </div>
   );
+}
+
+/** Starts a new read: keeps every earlier finish date, resets the place for the new read. Quiz results are stored separately and stay as they are. */
+export function readAgainPatch(book: Book): Partial<Book> {
+  return {
+    pastFinishes: [...(book.pastFinishes ?? []), ...(book.finishedAt ? [book.finishedAt] : [])],
+    finishedAt: undefined, progress: 0, lastReadAt: Date.now(),
+    ...(book.kind === 'elsewhere' ? { currentPage: 0 } : {}),
+    ...(book.kind === 'epub' ? { cfi: undefined, chapter: undefined } : {}),
+    ...(book.kind === 'audio' ? { audioPos: 0, chapter: undefined } : {}),
+  };
 }

@@ -242,6 +242,12 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
   const [code, setCode] = useState('');
   const [checking, setChecking] = useState(false);
   const [codeMsg, setCodeMsg] = useState('');
+  /** Correct code: Home, with the short "You're in" moment on top (SignedInToast). */
+  function finishLink(firstName?: string) {
+    pendingSignedIn = firstName || '';
+    window.dispatchEvent(new CustomEvent('nv:signedin', { detail: firstName || '' }));
+    location.hash = '#/';
+  }
   async function submitCode(e: Event) {
     e.preventDefault();
     if (checking) return;
@@ -252,7 +258,7 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
         trackEvent('member_linked', 'code');
         const { getSettings, saveSettings } = await import('./lib/db');
         const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true });
-        location.hash = '#/';
+        finishLink(r.firstName);
         return;
       }
       setCodeMsg(r === 'wrong' ? "That code doesn't match. Check the email and try again." : r === 'locked' ? 'Too many wrong codes today, so sign-in for this email is paused for 24 hours to keep your account safe. Email experiencenouveau@gmail.com if you need help.' : 'That code has expired. Request a new email below.');
@@ -276,7 +282,7 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
       trackEvent('member_linked', 'simulated');
       const { getSettings, saveSettings } = await import('./lib/db');
       const s = await getSettings(); if (!s.onboarded) await saveSettings({ ...s, onboarded: true });
-      location.hash = '#/';
+      finishLink(testerName || 'Tester');
       return;
     }
     try { await requestLink(email); setState('sent'); } catch { setState('error'); }
@@ -307,7 +313,7 @@ export function LinkMembership({ compact = false }: { compact?: boolean }) {
         <div class="row" style={{ gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
           <input id="link-email" class="input" style={{ flex: '1 1 220px' }} type="email" required autoComplete="email" placeholder="you@example.com"
             value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
-          <button class="btn" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email my link'}</button>
+          <button class="btn" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email my code'}</button>
         </div>
       </div>
       {!STAGING && inIosBrowser() && <p class="small" style={{ marginTop: 10 }}>Using Nouveau from your home screen? Open it from there and link inside it: the home-screen app keeps its own data.</p>}
@@ -385,5 +391,35 @@ export function EditBookSheet({ book, onClose }: { book: Book; onClose: () => vo
         </div>
       </form>
     </Sheet>
+  );
+}
+
+let pendingSignedIn: string | null = null;
+/** "You're in, [name]": shown for about a second after a member links with a code. Mounted once in App, because linking swaps the screen underneath. */
+export function SignedInToast() {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = (e: Event) => {
+      let reduce = false;
+      try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* old browser */ }
+      pendingSignedIn = null;
+      setName(String((e as CustomEvent).detail ?? ''));
+      clearTimeout(t); t = setTimeout(() => setName(null), reduce ? 1200 : 1600);
+    };
+    window.addEventListener('nv:signedin', on);
+    if (pendingSignedIn !== null) on(new CustomEvent('nv:signedin', { detail: pendingSignedIn }));
+    return () => { window.removeEventListener('nv:signedin', on); clearTimeout(t); };
+  }, []);
+  if (name === null) return null;
+  return (
+    <div class="signed-in" role="status" aria-live="polite">
+      <svg class="done-ring" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+        <circle cx="24" cy="24" r="20" fill="none" stroke="var(--line)" stroke-width="4" />
+        <circle class="done-ring-arc" cx="24" cy="24" r="20" fill="none" stroke="var(--sky)" stroke-width="4" stroke-linecap="round" transform="rotate(-90 24 24)" />
+        <path class="done-ring-tick" d="M16 24.5l5.5 5.5L32 19" fill="none" stroke="var(--sky)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <p class="h3">You're in{name ? `, ${name}` : ''}</p>
+    </div>
   );
 }

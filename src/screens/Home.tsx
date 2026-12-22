@@ -19,15 +19,15 @@ function weekMinutes(log: Record<string, number>) {
   return Math.round(total);
 }
 
-function streak(log: Record<string, number>) {
+/** Days with at least a minute of reading in the current calendar month. Never resets mid-month. */
+export function daysReadThisMonth(log: Record<string, number>, now = new Date()) {
   let n = 0;
-  const d = new Date();
-  if (!(log[dayKey(d)] >= 1)) d.setDate(d.getDate() - 1);
-  while ((log[dayKey(d)] ?? 0) >= 1) { n++; d.setDate(d.getDate() - 1); }
+  const d = new Date(now.getFullYear(), now.getMonth(), 1);
+  while (d.getMonth() === now.getMonth() && d <= now) { if ((log[dayKey(d)] ?? 0) >= 1) n++; d.setDate(d.getDate() + 1); }
   return n;
 }
 
-const STATUS = { 'on-track': 'On track', close: 'Nearly there', behind: 'Catch up', done: 'Finished' } as const;
+const STATUS = { 'on-track': 'On track', close: 'Nearly there', behind: 'At your own pace', done: 'Finished' } as const;
 
 export function Home() {
   const books = useBooks();
@@ -47,7 +47,7 @@ export function Home() {
   const next = nextSession(catalogue);
   const nextTime = next && sessionTimeLabel(next);
   const plan = month && monthBook && planStatus(month, monthBook.progress);
-  const minutes = weekMinutes(log), days = streak(log);
+  const minutes = weekMinutes(log), days = daysReadThisMonth(log);
   const hasStats = minutes > 0 || reading.length > 0;
 
   return (
@@ -105,10 +105,10 @@ export function Home() {
           {hasStats ? (
             <div class="stats section" style={{ marginTop: 16 }}>
               <div class="stat"><b>{minutes}</b><span>Minutes this week</span></div>
-              <div class="stat"><b>{days}</b><span>Day streak</span></div>
+              <div class="stat"><b>{days}</b><span>Days read this month</span></div>
               <div class="stat"><b>{reading.length}</b><span>In progress</span></div>
             </div>
-          ) : books && <p class="small" style={{ marginTop: 14 }}>Your reading time and streak appear here once you start.</p>}
+          ) : books && <p class="small" style={{ marginTop: 14 }}>Your reading time appears here once you start. Read at your own pace.</p>}
 
           {others.length > 0 && (
             <section class="section">
