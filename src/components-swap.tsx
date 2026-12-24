@@ -3,6 +3,8 @@ import { AddBookSheet, Sheet } from './components';
 import { formatDate } from './lib/catalogue';
 import { CONDITIONS, joinSwap, leaveSwap, markSwap, useSwaps, type SwapState } from './lib/swap';
 import { trackEvent } from './lib/track';
+import { PoolCard } from './components-swappool';
+import type { PoolState } from './lib/swappool';
 
 /** Club tab card: join this quarter's BookSwap in your city, then see who you bring a book for and what comes to you. */
 export function SwapCard() {
@@ -10,6 +12,7 @@ export function SwapCard() {
   const [joining, setJoining] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
+  if (s && (s as any).mode === 'pool') return <PoolCard s={s as unknown as PoolState} set={(n) => set(n as any)} />;
   if (!s || !s.round) return null;
   const r = s.round, drawn = /^drawn$/i.test(r.status), tooFew = /^too few$/i.test(r.status);
   const meet = r.meet ? formatDate(r.meet) : 'the next meet';
