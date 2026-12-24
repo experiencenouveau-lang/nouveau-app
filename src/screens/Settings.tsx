@@ -104,6 +104,18 @@ export function Settings() {
 
       {s && (
         <section class="section">
+          <p class="eyebrow">Privacy</p>
+          <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input type="checkbox" checked={s.newsletterReading !== false} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+              onChange={async (e) => { const next = { ...s, newsletterReading: (e.target as HTMLInputElement).checked }; await saveSettings(next); setS(next); setToast(next.newsletterReading ? 'Your reading note is back on' : 'No reading note in your newsletter'); }} />
+            <span><span class="h3" style={{ display: 'block' }}>Reading in my newsletter</span>
+              <span class="small">If your membership is linked, La sélection du mois includes a short note on books you finished and quizzes you completed. Only you see it, and only good news.</span></span>
+          </label>
+        </section>
+      )}
+
+      {s && (
+        <section class="section">
           <p class="eyebrow">Help Nouveau grow</p>
           <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer' }}>
             <input type="checkbox" checked={!!s.shareStats} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}

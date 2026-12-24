@@ -43,6 +43,7 @@ export interface Settings {
   pageFlip?: boolean;          // page-turn effect, on unless turned off
   reminders?: { days: number[]; time: string; minutes: number; inApp: boolean };
   ttsVoice?: string;
+  newsletterReading?: boolean; // reading note in the monthly newsletter (on unless turned off; synced so the script can read it)
   shareStats?: boolean;         // opt-in anonymous reading stats (off by default)           // read-aloud voice on this device (voices differ by device, so not synced)
 }
 
@@ -129,7 +130,7 @@ export async function getSettings(): Promise<Settings> {
   return { ...defaultSettings, ...((await get<Settings>('settings', store)) ?? {}) };
 }
 /** Settings that follow the member to other devices (the rest stay with this device). */
-export const SYNCED_SETTINGS = ['name', 'reminders', 'fontSize', 'theme', 'pageFlip'] as const;
+export const SYNCED_SETTINGS = ['name', 'reminders', 'fontSize', 'theme', 'pageFlip', 'newsletterReading'] as const;
 export async function saveSettings(s: Settings) {
   const prev = await getSettings();
   if (SYNCED_SETTINGS.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(s[k]))) await set('settingsU', Date.now(), store);
