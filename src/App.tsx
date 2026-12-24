@@ -7,7 +7,7 @@ import { sendStats } from './lib/stats';
 import { getSettings, saveSettings } from './lib/db';
 import { linkWithKey, refreshMember, sampleMember, saveMember } from './lib/member';
 import { useMember, useSettings } from './lib/hooks';
-import { FeedbackWidget, Toast } from './components';
+import { FeedbackWidget, SignedInToast, Toast } from './components';
 import { trackEvent, trackVisit } from './lib/track';
 import { isReadingTime } from './lib/reminders';
 import { dayKey, getBooks } from './lib/db';
@@ -176,6 +176,7 @@ export function App() {
       )}
       <FeedbackWidget />
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
+      <SignedInToast />
     </div>
   );
 }

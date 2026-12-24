@@ -40,7 +40,7 @@ export function SessionRow({ s, book, clubhouse, now = Date.now(), notice = '' }
   );
 }
 
-const STATUS_TEXT = { 'on-track': 'On track', close: 'Nearly there', behind: 'Catch up', done: 'Finished' } as const;
+const STATUS_TEXT = { 'on-track': 'On track', close: 'Nearly there', behind: 'At your own pace', done: 'Finished' } as const;
 
 export function ReadingPlan({ book, mine }: { book: CatalogueBook; mine?: Book }) {
   const progress = mine?.progress ?? 0;
