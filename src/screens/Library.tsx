@@ -88,7 +88,7 @@ export function Library({ tab }: { tab?: string }) {
         ) : (
           <div class="empty">
             <p class="h3">{clubsOn ? "The Founders' Cup is coming" : 'The League is forming'}</p>
-            <p class="text">{clubsOn ? `${league.length ? league.length + ' clubs are in so far. ' : ''}Founding clubs read a shared book each round and score points every week. It starts once six clubs are in.` : "Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved."}</p>
+            <p class="text">{clubsOn ? `${league.length ? league.length + ' clubs are in so far. ' : ''}Founding clubs read a shared book each round and score points every week. It starts as soon as three clubs are in.` : "Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved."}</p>
             {LEAGUE_SIGNUP_LIVE ? <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a> : <span class="tag tag-muted">League sign-up opens soon</span>}
           </div>
         ))}
