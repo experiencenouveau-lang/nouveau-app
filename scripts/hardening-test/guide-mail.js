@@ -1,0 +1,11 @@
+const m=require('./gasmock.js'); const {ctx,book,mails}=m; const assert=require('assert');
+const run=s=>require('vm').runInContext(s,ctx);
+let ok=true; ctx.UrlFetchApp={fetch:(u)=>{ if(!ok) throw new Error('down'); assert(u.endsWith('/guides/nouveau-host-guide.pdf'));
+  const blob={name:'',type:'',getBytes:()=>new Array(316023).fill(0),setName(n){this.name=n;return this},setContentType(t){this.type=t;return this}};
+  return {getResponseCode:()=>200,getBlob:()=>blob}; }};
+run(`sendLeagueReceived_("Zainab","z@x.com","Harmattan Readers")`);
+let a=mails[0][0]; assert.equal(a.attachments.length,1); assert.equal(a.attachments[0].name,'Nouveau host guide.pdf'); assert.equal(a.attachments[0].type,'application/pdf');
+assert(/host guide is attached/.test(a.body)&&/nouveau-host-guide\.mp4/.test(a.htmlBody));
+ok=false; run(`sendLeagueReceived_("Zainab","z@x.com","Harmattan Readers")`);
+a=mails[1][0]; assert.equal(a.attachments.length,0); assert(/nouveau-host-guide\.pdf/.test(a.htmlBody)&&/read the host guide/.test(a.htmlBody));
+console.log('HOST GUIDE MAIL OK');
