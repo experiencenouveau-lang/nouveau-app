@@ -165,7 +165,7 @@ function StorePage({ id }: { id: string }) {
   if (s === null) return <div class="page"><Back to="/stores" /><p class="small">Loading…</p></div>;
   if (s === false) return <div class="page"><Back to="/stores" /><p class="h3">We couldn't find that store</p><p class="small">It may have closed or been removed.</p></div>;
   const send = async () => { const r = await reportStore(s.id, text).catch(() => ({ ok: false, reason: 'Check your connection and try again.' })); setSent(r.ok ? 'Thanks. We\'ll check it.' : r.reason || 'Something went wrong.'); if (r.ok) { setReporting(false); setText(''); } };
-  const rows: [string, string][] = ([['Hours', s.hours], ['Delivery', deliversText(s.delivers).replace(/^Delivers /, '')], ['Address', s.address && s.area && s.address.toLowerCase().includes(s.area.toLowerCase()) ? s.address : [s.address, s.area].filter(Boolean).join(', ')], ['Sells', s.sells], ['BookSwap', s.bookswap ? 'Drop-off and pick-up point' : '']] as [string, string][]).filter((r) => r[1]);
+  const rows: [string, string][] = ([['Hours', s.hours], ['Delivery', /nationwide/i.test(s.delivers) ? 'Nationwide' : s.delivers], ['Address', s.address && s.area && s.address.toLowerCase().includes(s.area.toLowerCase()) ? s.address : [s.address, s.area].filter(Boolean).join(', ')], ['Sells', s.sells], ['BookSwap', s.bookswap ? 'Drop-off and pick-up point' : '']] as [string, string][]).filter((r) => r[1]);
   return (
     <div class="page">
       <Back to="/stores" />
@@ -238,7 +238,7 @@ function ClaimStore() {
   const submit = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await claimStore({ ...f, storeType: kind, address: kind === 'online' ? '' : f.address, delivers: kind === 'shop' ? '' : f.delivers, order: kind === 'shop' ? '' : f.order, id: mode === 'claim' ? claimId : '', bookswap: swap, offer: discount ? f.offer : '', photo });
+      const r = await claimStore({ ...f, storeType: kind, address: kind === 'online' ? '' : f.address, delivers: kind === 'shop' ? '' : f.delivers, order: kind === 'shop' ? '' : f.order, id: mode === 'claim' ? claimId : '', bookswap: kind !== 'online' && swap, offer: discount ? f.offer : '', photo });
       if (r.ok) setDone(mode); else setErr(r.reason || 'Something went wrong.');
     } catch { setErr('Check your connection and try again.'); } finally { setBusy(false); }
   };
@@ -306,7 +306,7 @@ function ClaimStore() {
       </div>
       <div class="field">
         <label>Optional extras</label>
-        <label class="row small" style={{ gap: 10 }}><input type="checkbox" checked={swap} onChange={(e) => setSwap((e.target as HTMLInputElement).checked)} /> Be a BookSwap drop-off point</label>
+        {kind !== 'online' && <label class="row small" style={{ gap: 10 }}><input type="checkbox" checked={swap} onChange={(e) => setSwap((e.target as HTMLInputElement).checked)} /> Be a BookSwap drop-off point</label>}
         <label class="row small" style={{ gap: 10 }}><input type="checkbox" checked={discount} onChange={(e) => setDiscount((e.target as HTMLInputElement).checked)} /> Offer Nouveau members a discount</label>
         {discount && <input class="input" aria-label="Your offer" placeholder="e.g. 10% off any book" maxLength={120} value={f.offer} onInput={set('offer')} />}
       </div>
