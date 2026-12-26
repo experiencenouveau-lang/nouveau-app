@@ -135,6 +135,9 @@ export function App() {
   // A League club's members' link.
   if (clubCode) return <ClubJoin code={clubCode} onDone={(t) => { setClubCode(null); if (t) setToast(t); go('/'); }} />;
 
+  // Bookstore pages open for anyone, so a store owner's claim link works before they set up the app.
+  if (parts[0] === 'stores' && !settings.onboarded && !member) return <div class="main"><Stores sub={parts[1]} /></div>;
+
   // First run: link the membership or continue as a guest.
   if (!settings.onboarded && !member && !linking) return <><Welcome /><FeedbackWidget raised={false} /></>;
 
