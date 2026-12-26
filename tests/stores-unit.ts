@@ -1,0 +1,12 @@
+import { sortStores, nearestCity, mapsLink, km } from '../src/lib/stores';
+const assert = (c: any, m: string) => { if (!c) throw new Error(m); };
+const here = { lat: 9.0765, lng: 7.4793 };
+const mk = (id: string, v: boolean, lat: number, lng: number) => ({ id, name: id, verified: v, lat, lng } as any);
+const out = sortStores([mk('nearU', false, 9.077, 7.48), mk('farV', true, 9.2, 7.6), mk('nearV', true, 9.08, 7.48)], here).map((s) => s.id);
+assert(JSON.stringify(out) === '["nearV","farV","nearU"]', 'order ' + out);
+assert(nearestCity(here, [{ city: 'Lagos', lat: 6.5, lng: 3.4 } as any, { city: 'Abuja', lat: 9.05, lng: 7.49 } as any])!.city === 'Abuja', 'nearest');
+assert(nearestCity({ lat: 51.5, lng: -0.1 }, [{ city: 'Abuja', lat: 9.05, lng: 7.49 } as any]) === null, 'too far');
+const s = { name: 'X', lat: 9, lng: 7, address: '', area: '', city: 'Abuja' } as any;
+assert(mapsLink(s, 'Linux; Android 14').startsWith('geo:9,7'), 'android'); assert(mapsLink(s, 'iPhone OS 18').startsWith('https://maps.apple.com/'), 'ios'); assert(mapsLink(s, 'X11; Linux').includes('openstreetmap'), 'web');
+assert(Math.abs(km(here, 6.5244, 3.3792)! - 527) < 15, 'km');
+console.log('stores unit: passed');

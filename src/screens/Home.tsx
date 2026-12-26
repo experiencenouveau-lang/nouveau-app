@@ -133,6 +133,13 @@ export function Home() {
               </a>
             </section>
           )}
+          <section class="section">
+            <p class="eyebrow">Bookstores</p>
+            <a class="card" href="#/stores" style={{ display: 'block' }}>
+              <p class="h3">Find a bookstore near you</p>
+              <p class="small" style={{ marginTop: 2 }}>Verified stores first, with member offers and BookSwap drop-off points.</p>
+            </a>
+          </section>
           {next && (
             <section class="section">
               <p class="eyebrow">Next session</p>

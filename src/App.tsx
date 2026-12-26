@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { go, useRoute } from './lib/router';
+import { Stores } from './screens/Stores';
 import { IconClub, IconHome, IconLibrary, IconSettings } from './lib/icons';
 import { initCatalogue, currentBookId } from './lib/catalogue';
 import { resendScores } from './lib/clubapi';
@@ -147,6 +148,7 @@ export function App() {
     case 'club': screen = parts[1] ? <ClubBookDetail id={parts[1]} /> : <Club />; break;
     case 'quiz': screen = parts[1] ? <QuizPlay id={parts[1]} /> : <Club />; break;
     case 'settings': screen = <Settings />; break;
+    case 'stores': screen = <Stores sub={parts[1]} />; break;
     default: screen = <Home />;
   }
 

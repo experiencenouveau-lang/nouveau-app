@@ -24,6 +24,7 @@ export function PoolCard({ s, set }: { s: PoolState; set: (n: PoolState) => void
     <section class="section">
       <p class="eyebrow">BookSwap · {s.city}</p>
       <div class="card swap-card">
+        <p class="small" style={{ margin: '0 0 8px' }}><a class="link" href="#/stores">Bookstores near you</a> · some are BookSwap drop-off points</p>
         <p class="h3">{s.count ? `${s.count} ${s.count === 1 ? 'book' : 'books'} on the shelf in ${s.city}` : `Start the ${s.city} shelf`}</p>
         {(s.soon || r) && <p style={{ margin: '6px 0 0', display: 'flex', gap: 8, flexWrap: 'wrap' }}>{!r && <span class="tag tag-accent">Swap coming soon</span>}<span class="tag tag-muted">Hosted by Nouveau</span></p>}
         {!r && <p class="text" style={{ marginTop: 6 }}>List a printed book you're happy to pass on. When the shelf is ready, Nouveau announces a swap and everyone picks up to 3 books they'd like.</p>}
