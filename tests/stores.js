@@ -62,4 +62,35 @@ assert(get({action:'stores',city:'Abuja'}).stores.some(x=>x.id===nr[0]&&x.verifi
 // report
 assert(post({type:'storeReport',device:dev,id:'S2',text:'Closed down'}).ok); assert.equal(book.getSheetByName('Store reports').d[1][2],'Garki Book Corner');
 assert.equal(post({type:'storeReport',device:dev,id:'S2',text:''}).ok,false);
+// ---------- online bookstores (owner, 26 Dec 08:31) ----------
+t.d.push(row({id:'W1',source:'nouveau',name:'Book Cornerr',status:'unverified',type:'online',delivers_to:'Nationwide',order_link:'@bookcornerr'}));
+t.d.push(row({id:'W2',source:'nouveau',name:'Lagos Reads Online',status:'verified',type:'online',delivers_to:'Lagos, Ibadan',order_link:'08031234567',owner_email:'priv@x.com'}));
+t.d.push(row({id:'W3',source:'nouveau',name:'Abuja Shop Delivers',city:'Abuja',lat:9.07,lng:7.48,status:'verified',type:'both',delivers_to:'Nationwide',order_link:'https://shop.example/books'}));
+t.d.push(row({id:'W4',source:'nouveau',name:'Evil Link',status:'verified',type:'online',delivers_to:'Nationwide',order_link:'javascript:alert(1)'}));
+['abuja','lagos','london','none'].forEach(k=>run(`CacheService.getScriptCache().remove("stores-${k}")`));
+const ab=get({action:'stores',city:'Abuja'});
+assert(ab.stores.some(x=>x.id==='W3'&&x.type==='both'),'both in shop list'); assert(!ab.online.some(x=>x.id==='W3'),'both not repeated');
+assert.deepEqual(ab.online.map(x=>x.id),['W4','W1']);
+assert.equal(ab.online.find(x=>x.id==='W1').order,''); assert.equal(ab.online.find(x=>x.id==='W4').order,'');
+assert.equal(ab.stores.find(x=>x.id==='W3').order,'https://shop.example/books');
+const lg=get({action:'stores',city:'Lagos'});
+assert.equal(lg.online.find(x=>x.id==='W2').order,'https://wa.me/2348031234567'); assert(lg.online.some(x=>x.id==='W3'));
+const ld=get({action:'stores',city:'London'}); assert.equal(ld.stores.length,0); assert(ld.online.some(x=>x.id==='W1')); assert(!ld.online.some(x=>x.id==='W2'));
+const none=get({action:'stores',city:''}); assert(none.ok && none.stores.length===0 && none.online.some(x=>x.id==='W1'));
+assert(!JSON.stringify([ab,lg,ld]).includes('priv@x.com'));
+assert(!get({action:'cities'}).cities.some(x=>!x.city));
+assert.equal(run('storeLink_("https://www.instagram.com/bookcornerr/")'),'https://www.instagram.com/bookcornerr/');
+assert.equal(run('storeLink_("@book.cornerr")'),'https://instagram.com/book.cornerr');
+assert.equal(run('storeLink_("instagram.com/bookcornerr")'),'https://instagram.com/bookcornerr');
+assert.equal(run('storeLink_("+234 803 123 4567")'),'https://wa.me/2348031234567');
+assert.equal(run('storeLink_("http://insecure.example")'),'');
+assert.equal(run('storeLink_("data:text/html,x")'),'');
+const ob={type:'storeClaim',name:'New Online',ownerName:'Ola',ownerEmail:'ola@x.com',phone:'+234 801 000 0000',photo:PHOTO};
+assert.match(post({...ob,device:'1'.repeat(32)}).reason,/address/);
+assert.match(post({...ob,device:'1'.repeat(32),storeType:'online'}).reason,/deliver/);
+assert.match(post({...ob,device:'1'.repeat(32),storeType:'online',delivers:'Nationwide'}).reason,/Instagram/);
+assert.match(post({...ob,device:'1'.repeat(32),storeType:'online',delivers:'Nationwide',order:'ftp://x'}).reason,/Instagram|link/);
+const okr=post({...ob,device:'1'.repeat(32),storeType:'online',delivers:'Nationwide',order:'@newonline'}); assert(okr.ok, JSON.stringify(okr));
+const nr2=t.d.find(x=>x[0]===okr.id); assert.equal(nr2[run('ST.type')],'online'); assert.equal(nr2[run('ST.order_link')],'https://instagram.com/newonline'); assert.equal(nr2[run('ST.status')],'pending');
+run('CacheService.getScriptCache().remove("stores-abuja")'); assert(!get({action:'stores',city:'Abuja'}).online.some(x=>x.id===okr.id));
 console.log('stores: all passed');

@@ -7,6 +7,7 @@ export interface Store {
   id: string; name: string; area: string; city: string; country: string; lat: number | null; lng: number | null; verified: boolean;
   address: string; phone: string; hours: string; sells: string; bookswap: boolean; offer: string; pick: string; hasPhoto: boolean;
   source: 'osm' | 'nouveau'; photo?: string; km?: number;
+  type: 'shop' | 'online' | 'both'; delivers: string; order: string;
 }
 export interface City { city: string; country: string; stores: number; lat: number | null; lng: number | null }
 export interface Here { lat: number; lng: number }
@@ -22,7 +23,7 @@ async function getJson<T>(params: Record<string, string>): Promise<T> {
   finally { clearTimeout(t); }
 }
 export const cities = () => getJson<{ ok: boolean; cities: City[] }>({ action: 'cities' });
-export const storesIn = (city: string) => getJson<{ ok: boolean; city: string; stores: Store[]; credit: string }>({ action: 'stores', city });
+export const storesIn = (city: string) => getJson<{ ok: boolean; city: string; stores: Store[]; online: Store[]; credit: string }>({ action: 'stores', city });
 export const store = (id: string) => getJson<{ ok: boolean; store: Store; credit: string }>({ action: 'store', id });
 
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; reason?: string; kind?: string; id?: string }> {
@@ -75,3 +76,6 @@ export function mapsLink(s: Store, ua = navigator.userAgent): string {
   return has ? `https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=18/${s.lat}/${s.lng}` : `https://www.openstreetmap.org/search?query=${q}`;
 }
 export const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
+export const deliversText = (d: string) => (/nationwide/i.test(d) ? 'Delivers nationwide' : d ? `Delivers to ${d}` : '');
+/** Only https links, as the script sends them. */
+export const safeLink = (u: string) => (/^https:\/\//i.test(u) ? u : '');
