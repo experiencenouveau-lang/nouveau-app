@@ -146,7 +146,7 @@ function StorePage({ id }: { id: string }) {
   if (s === null) return <div class="page"><Back to="/stores" /><p class="small">Loading…</p></div>;
   if (s === false) return <div class="page"><Back to="/stores" /><p class="h3">We couldn't find that store</p><p class="small">It may have closed or been removed.</p></div>;
   const send = async () => { const r = await reportStore(s.id, text).catch(() => ({ ok: false, reason: 'Check your connection and try again.' })); setSent(r.ok ? 'Thanks. We\'ll check it.' : r.reason || 'Something went wrong.'); if (r.ok) { setReporting(false); setText(''); } };
-  const rows: [string, string][] = ([['Hours', s.hours], ['Address', [s.address, s.area].filter(Boolean).join(', ')], ['Sells', s.sells], ['BookSwap', s.bookswap ? 'Drop-off and pick-up point' : '']] as [string, string][]).filter((r) => r[1]);
+  const rows: [string, string][] = ([['Hours', s.hours], ['Address', s.address && s.area && s.address.toLowerCase().includes(s.area.toLowerCase()) ? s.address : [s.address, s.area].filter(Boolean).join(', ')], ['Sells', s.sells], ['BookSwap', s.bookswap ? 'Drop-off and pick-up point' : '']] as [string, string][]).filter((r) => r[1]);
   return (
     <div class="page">
       <Back to="/stores" />
@@ -175,8 +175,8 @@ function StorePage({ id }: { id: string }) {
           ))}
         </div>
       )}
-      {s.pick && <div class="section"><p class="h3">This month's pick</p><p class="small" style={{ marginTop: 4 }}>{s.pick}</p></div>}
-      <p class="small section">{s.verified ? "Verified means the owner registered this store and Nouveau checked it. Nouveau doesn't sell books or take payments here." : "This listing comes from public map data and hasn't been checked by Nouveau yet."}</p>
+      {s.pick && <div class="section"><p class="h3">This month's pick</p><p class="small" style={{ marginTop: 4 }}>{s.pick.replace(/(\d{4})-(\d{2})-(\d{2})/, (_, y, m, d) => new Date(+y, +m - 1, +d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}</p></div>}
+      <p class="small section">{s.verified ? "Verified means the owner registered this store and Nouveau checked it. Nouveau doesn't sell books or take payments here." : s.source === 'osm' ? "This listing comes from public map data and hasn't been checked by Nouveau yet." : "Nouveau hasn't checked this listing with the store yet."}</p>
       {!s.verified && <a class="link small" href={`#/stores/claim?id=${encodeURIComponent(s.id)}`}>Is this your store? Claim it</a>}
       <div style={{ marginTop: 16 }}>
         {!reporting && <button class="link small" onClick={() => { setReporting(true); setSent(''); }}>Report a problem</button>}
