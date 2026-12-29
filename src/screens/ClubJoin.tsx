@@ -113,5 +113,5 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
 function NameDot({ name, style }: { name: string; style?: Record<string, string> }) {
   const i = name.trimEnd().lastIndexOf(' ');
   const head = i > 0 ? name.slice(0, i + 1) : '', last = i > 0 ? name.slice(i + 1) : name;
-  return <>{head && <span class="accent underline" style={style}>{head}</span>}<span style={{ whiteSpace: 'nowrap' }}><span class="accent underline" style={style}>{last}</span>.</span></>;
+  return <>{head && <><span class="accent underline" style={style}>{head.trimEnd()}</span>{' '}</>}<span style={{ whiteSpace: 'nowrap' }}><span class="accent underline" style={style}>{last}</span>.</span></>;
 }
