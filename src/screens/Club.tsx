@@ -103,7 +103,7 @@ export function Club() {
         <section class="section">
           <p class="eyebrow">Leaderboard · {current.month}</p>
           <LeaderboardCard book={current.title} closes={closes} />
-          {nextBook && <div class="notice" style={{ marginTop: 12 }}><p class="small" style={{ margin: 0 }}>Next month</p><p class="h3" style={{ marginTop: 4 }}>{nextBook.title}{nextBook.author ? ` by ${nextBook.author}` : ''}</p>{nextBook.chosenBy && <p class="small" style={{ marginTop: 2 }}>Chosen by {nextBook.chosenBy}</p>}</div>}
+          {nextBook && <div class="notice" style={{ marginTop: 12 }}><p class="small" style={{ margin: 0 }}>Next month</p><p class="h3" style={{ marginTop: 4 }}>{nextBook.title}{nextBook.author ? ` by ${nextBook.author}` : ''}</p></div>}
         </section>
       )}
 

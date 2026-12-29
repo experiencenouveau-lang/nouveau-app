@@ -1,9 +1,10 @@
 import { Book } from './lib/db';
 import { useEffect, useState } from 'preact/hooks';
-import { CatalogueBook, Session, calendarUrl, doneNotice, formatDate, planStatus, sessionState, sessionTimeLabel } from './lib/catalogue';
+import { CatalogueBook, Session, calendarUrl, doneNotice, lateTick, formatDate, planStatus, sessionState, sessionTimeLabel } from './lib/catalogue';
 import { IconCalendar } from './lib/icons';
 import { Progress, pct } from './components';
 import { trackEvent } from './lib/track';
+import { API_URL } from './lib/member';
 
 /** Re-renders every minute so sessions turn "On now" and "Done" on time without a reload. */
 function useMinute() {
@@ -16,6 +17,7 @@ function useMinute() {
 export function SessionList({ book, clubhouse }: { book: CatalogueBook; clubhouse: string }) {
   const now = useMinute();
   const notice = doneNotice(book.sessions, now);
+  useEffect(() => { if (notice) lateTick(notice.after, API_URL, now); }, [notice?.after.date]);
   return <div>{book.sessions.map((s) => <SessionRow s={s} book={book} clubhouse={clubhouse} now={now} notice={notice?.after === s ? notice.text : ''} />)}</div>;
 }
 

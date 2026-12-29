@@ -42,6 +42,7 @@ async function fromOpenLibrary(title: string, author: string): Promise<Omit<Insi
   let synopsis = '';
   for (const d of matches.slice(0, 3)) {
     try {
+      if (!/^\/works\//.test(String(d.key || ""))) continue;
       const w = await (await fetch(`${OL}${d.key}.json`)).json();
       const desc = typeof w.description === 'string' ? w.description : w.description?.value ?? '';
       if (desc.trim().length > 40) { synopsis = cleanSynopsis(desc); break; }

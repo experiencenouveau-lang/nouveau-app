@@ -86,7 +86,7 @@ export interface RemoteContent {
   quizzes?: { book: string; set: string; unlock: string; q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string; status: string }[];
   events?: { date: string; time: string; title: string; chapter: string; venue: string; details: string; link: string }[];
   league?: LeagueClub[];
-  nextBook?: { title: string; author: string; chosenBy: string } | null;
+  nextBook?: { title: string; author: string } | null;
   leaderboardCloses?: string;
   linkOpen?: boolean;          // false until the App link is set in the sheet (announcement)
   clubsLive?: boolean;         // Nouveau for clubs switched on in the sheet ("Clubs live")

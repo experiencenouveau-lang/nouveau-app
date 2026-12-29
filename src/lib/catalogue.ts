@@ -247,3 +247,14 @@ export function leaderboardCloses(book: CatalogueBook): string {
   const [y, m, d] = last.date.split('-').map(Number);
   return new Date(y, m - 1, d, 23, 59, 59).toISOString();
 }
+
+/** Review 17: one anonymous tick per browser per session, sent within 48 hours after the latest session ended.
+ *  Counts only: the script picks the session itself. */
+export function lateTick(s: Session, url: string, now = Date.now()) {
+  const st = sessionStart(s), [y, m, d] = s.date.split('-').map(Number);
+  const end = st ? st.getTime() + 3600000 : new Date(y, m - 1, d + 1).getTime();
+  if (now < end || now - end > 48 * 3600000) return;
+  const id = `${s.date} ${s.label}`;
+  try { if (localStorage.getItem('nv-late') === id) return; localStorage.setItem('nv-late', id); } catch { return; }
+  fetch(`${url}?action=late`).catch(() => {});
+}
