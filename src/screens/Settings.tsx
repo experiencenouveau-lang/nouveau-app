@@ -1,6 +1,7 @@
 import { clear, createStore } from 'idb-keyval';
 import { useEffect, useState } from 'preact/hooks';
-import { Settings as S, getSettings, saveSettings } from '../lib/db';
+import { Settings as S, getBooks, getLog, getSettings, saveSettings } from '../lib/db';
+import { readingRecordCsv } from '../lib/findbook';
 import { useBooks, useMember } from '../lib/hooks';
 import { GUIDE_URL, unlinkMember } from '../lib/member';
 import { ConfirmSheet, FooterIcon, LinkMembership, Toast } from '../components';
@@ -66,6 +67,15 @@ export function Settings() {
         </section>
   );
   const overriding = !!s.name && !!signupName && s.name !== signupName;
+
+  async function downloadRecord() {
+    const csv = readingRecordCsv(await getBooks(), await getLog());
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `Nouveau reading record ${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
 
   return (
     <div class="page">
@@ -168,6 +178,8 @@ export function Settings() {
           <li><span class="text">Book and audio files</span><span class="h3">This device only</span></li>
           <li><span class="text">Library and progress</span><span class="h3">{member ? 'Synced to your account' : 'This device only'}</span></li>
         </ul>
+        <button class="btn btn-sm btn-ghost" style={{ marginTop: 16 }} onClick={downloadRecord}>Download my reading record (CSV)</button>
+        <p class="small" style={{ margin: '6px 0 0' }}>Your books, progress, finish dates and minutes read each month. Made on this device.</p>
         <button class="small" style={{ marginTop: 20, color: '#B4441A' }} onClick={() => setConfirming('clear')}>Clear all data on this device</button>
       </section>
 

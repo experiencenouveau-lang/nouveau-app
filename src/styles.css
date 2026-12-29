@@ -582,3 +582,15 @@ button.link { background: none; border: 0; padding: 0; color: var(--navy); text-
 .done-ring-tick { stroke-dasharray: 26; stroke-dashoffset: 26; animation: ring-fill .3s ease-out .5s forwards; }
 @keyframes ring-fill { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .done-ring-arc, .done-ring-tick { animation: none; stroke-dashoffset: 0; } }
+
+/* Review 9 items 4 and 5: Find a book results, progress ring */
+.found-list { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.found { display: flex; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; text-align: left; min-height: 64px; border-bottom: 1px solid var(--line); background: #fff; }
+.found-list li:last-child .found { border-bottom: none; }
+.found img, .found-nocover { width: 32px; height: 48px; border-radius: 4px; object-fit: cover; flex: none; background: var(--sky-tint); }
+.found:hover, .found:focus-visible { background: var(--sky-tint); }
+.ring { position: relative; flex: none; display: inline-grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; }
+.ring circle:last-child { transition: stroke-dasharray .6s ease; }
+@media (prefers-reduced-motion: reduce) { .ring circle:last-child { transition: none; } }
+.ring-num { font-size: 13px; font-weight: 500; color: var(--navy); }

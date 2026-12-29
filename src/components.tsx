@@ -6,6 +6,7 @@ import { useCover } from './lib/hooks';
 import { go } from './lib/router';
 import { IconBook, IconHeadphones, IconUpload } from './lib/icons';
 import { AUDIO_ACCEPT } from './lib/audio';
+import { FoundBook, searchBooks } from './lib/findbook';
 import { SITE_URL, fetchContent, getCachedContent, inIosBrowser, requestLink, verifyCode, saveMember, sampleMember } from './lib/member';
 import { STAGING, sendFeedback, testerName, trackEvent } from './lib/track';
 
@@ -33,6 +34,21 @@ export function Progress({ value }: { value: number }) {
   return (
     <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
       <span style={{ width: pct(Math.min(1, Math.max(0, value))) }} />
+    </div>
+  );
+}
+
+/** Round progress for the current book on Home (Review 9, item 5): sky blue while reading, orange when finished. */
+export function ProgressRing({ value, size = 64 }: { value: number; size?: number }) {
+  const v = Math.min(1, Math.max(0, value)), r = (size - 8) / 2, c = 2 * Math.PI * r, done = v >= 1;
+  return (
+    <div class="ring" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} aria-label="Progress" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" stroke-width="6" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={done ? 'var(--orange)' : 'var(--sky)'} stroke-width="6" stroke-linecap="round"
+          stroke-dasharray={`${c * v} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </svg>
+      <span class="ring-num">{pct(v)}</span>
     </div>
   );
 }
@@ -83,6 +99,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
   const [author, setAuthor] = useState(presetAuthor ?? '');
   const [total, setTotal] = useState('');
   const [current, setCurrent] = useState('');
+  const [cover, setCover] = useState(coverUrl);
 
   async function onFile(e: Event) {
     const f = (e.target as HTMLInputElement).files?.[0];
@@ -121,7 +138,7 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
     if (!title.trim() || !t) return;
     const id = newId();
     await upsertBook({
-      id, title: title.trim(), author: author.trim() || 'Unknown author', shelf, kind: 'elsewhere', catalogueId, coverUrl,
+      id, title: title.trim(), author: author.trim() || 'Unknown author', shelf, kind: 'elsewhere', catalogueId, coverUrl: cover,
       totalPages: t, currentPage: Math.min(c, t), progress: Math.min(c, t) / t, addedAt: Date.now(), lastReadAt: c ? Date.now() : undefined, finishedAt: c >= t ? Date.now() : undefined,
     });
     trackEvent('book_added', `elsewhere · ${shelf}`);
@@ -178,6 +195,8 @@ export function AddBookSheet({ onClose, shelf = 'personal', catalogueId, presetT
         <form onSubmit={saveElsewhere}>
           <p class="eyebrow">Reading elsewhere</p>
           <h2 class="h2">Track a book</h2>
+          {!presetTitle && <FindBook onPick={(b) => { setTitle(b.title); setAuthor(b.author); if (b.pages) setTotal(String(b.pages)); setCover(b.cover); }} />}
+          {cover && !presetTitle && <div class="row" style={{ gap: 10, margin: '4px 0 10px' }}><img src={cover} alt="" width={40} height={60} style={{ borderRadius: 4, objectFit: 'cover' }} /><button type="button" class="small" onClick={() => setCover(undefined)}>Remove cover</button></div>}
           <div class="field"><label for="t">Title</label><input id="t" class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} required /></div>
           <div class="field"><label for="a">Author</label><input id="a" class="input" value={author} onInput={(e) => setAuthor((e.target as HTMLInputElement).value)} /></div>
           <div class="row" style={{ gap: 12 }}>
@@ -420,6 +439,40 @@ export function SignedInToast() {
         <path class="done-ring-tick" d="M16 24.5l5.5 5.5L32 19" fill="none" stroke="var(--sky)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <p class="h3">You're in{name ? `, ${name}` : ''}</p>
+    </div>
+  );
+}
+
+/** Search Open Library and fill in the Track a book form. Pages differ by edition, so they stay editable. */
+function FindBook({ onPick }: { onPick: (b: FoundBook) => void }) {
+  const [q, setQ] = useState('');
+  const [state, setState] = useState<'idle' | 'busy' | 'none' | 'offline'>('idle');
+  const [found, setFound] = useState<FoundBook[]>([]);
+  const ctrl = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (q.trim().length < 3) { setFound([]); setState('idle'); return; }
+    const t = setTimeout(async () => {
+      ctrl.current?.abort(); const c = new AbortController(); ctrl.current = c;
+      setState('busy');
+      try { const r = await searchBooks(q, c.signal); if (c.signal.aborted) return; setFound(r); setState(r.length ? 'idle' : 'none'); }
+      catch (e) { if (!c.signal.aborted) { setFound([]); setState('offline'); } }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [q]);
+  return (
+    <div class="field">
+      <label for="findbook">Find the book (optional)</label>
+      <input id="findbook" class="input" type="search" placeholder="Title or author" autoComplete="off" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <p class="small" aria-live="polite" style={{ margin: '6px 0 0' }}>
+        {state === 'busy' ? 'Searching…' : state === 'none' ? 'No match. Type the details below.' : state === 'offline' ? "Couldn't search right now. Type the details below." : 'Searches Open Library. Or type the details below.'}
+      </p>
+      {found.length > 0 && <ul class="found-list">{found.map((b) => (
+        <li><button type="button" class="found" onClick={() => { onPick(b); setFound([]); setQ(''); }}>
+          {b.cover ? <img src={b.cover} alt="" width={32} height={48} loading="lazy" /> : <span class="found-nocover" aria-hidden="true" />}
+          <span style={{ minWidth: 0 }}><span class="h3" style={{ display: 'block' }}>{b.title}</span>
+            <span class="small">{[b.author, b.year, b.pages ? `${b.pages} pages` : ''].filter(Boolean).join(' · ')}</span></span>
+        </button></li>
+      ))}</ul>}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { chapterFor } from '../lib/clubapi';
 import { clubBookId, isOwnBooks, matchesClubBook, onAccent, useClubSpace, useHomeClub } from '../lib/clubspace';
 import { GUIDE_URL, inIosBrowser } from '../lib/member';
 import { STAGING } from '../lib/track';
-import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct } from '../components';
+import { BookTile, Cover, FooterIcon, Progress, UpdatePageSheet, pct, ProgressRing } from '../components';
 
 function greeting() {
   const h = new Date().getHours();
@@ -89,10 +89,10 @@ export function Home() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p class="small" style={{ margin: 0 }}>{current.kind === 'audio' ? 'Continue listening' : 'Continue reading'}</p>
                 <p class="h3" style={{ marginTop: 4 }}>{current.title}</p>
-                <p class="small" style={{ margin: '2px 0 12px' }}>{current.author}</p>
-                <Progress value={current.progress} />
-                <div class="row" style={{ justifyContent: 'space-between', marginTop: 14, gap: 10 }}>
-                  <span class="small">{pct(current.progress)}{current.kind === 'elsewhere' ? ` · p. ${current.currentPage} of ${current.totalPages}` : ''}</span>
+                <p class="small" style={{ margin: '2px 0 0' }}>{current.author}</p>
+                <div class="row" style={{ justifyContent: 'space-between', marginTop: 12, gap: 10, alignItems: 'center' }}>
+                  <span class="row" style={{ gap: 12, alignItems: 'center', minWidth: 0 }}><ProgressRing value={current.progress} size={56} />
+                    {current.kind === 'elsewhere' && <span class="small">p. {current.currentPage} of {current.totalPages}</span>}</span>
                   {current.kind === 'epub'
                     ? <a class="btn btn-sm" href={`#/read/${current.id}`}>Continue</a>
                     : current.kind === 'audio'
