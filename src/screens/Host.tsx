@@ -1,7 +1,7 @@
 // Host tools for a League club (Nouveau for clubs): a three-step setup, book of the month, events, quizzes,
 // members' progress, the club's look and Open League visibility. Opened with the host link (#host=<code>) or the host code.
 import { useEffect, useState } from 'preact/hooks';
-import { ACCENTS, BankSet, HostView, isOwnBooks, fetchQuizBank, forgetHost, getHostCode, hostAction, logoDataUrl, signInHost } from '../lib/clubspace';
+import { ACCENTS, BankSet, HostView, isOwnBooks, fetchQuizBank, forgetHost, getHostCode, hostAction, hostEmails, logoDataUrl, signInHost } from '../lib/clubspace';
 import { ClubHeader } from '../components-clubspace';
 import { ConfirmSheet, Progress, Toast, pct } from '../components';
 import { formatDate, todayIso } from '../lib/catalogue';
@@ -85,6 +85,7 @@ export function Host({ initial }: { initial?: string }) {
       {back}
       <p class="eyebrow">Host tools</p>
       <ClubHeader club={{ ...view.club, joined: view.members.length }} />
+      {view.me && !view.me.main && <p class="small" style={{ marginTop: 8 }}>Signed in as co-host{view.me.name ? `: ${view.me.name}` : ''}. The main host manages co-hosts.</p>}
       <Setup view={view} setToast={setToast} />
       <Format view={view} busy={busy} act={act} />
       {!own && <BookForm view={view} busy={busy} act={act} />}
@@ -93,8 +94,10 @@ export function Host({ initial }: { initial?: string }) {
       {own && <OwnMonth view={view} />}
       <Events view={view} busy={busy} act={act} />
       {!own && <Quizzes view={view} busy={busy} act={act} />}
-      <Members view={view} busy={busy} act={act} />
+      <Members view={view} busy={busy} act={act} setToast={setToast} />
       <Identity view={view} busy={busy} act={act} />
+      {view.me?.main !== false && <CoHosts view={view} busy={busy} act={act} />}
+      {view.me?.main !== false && (view.recent ?? []).length > 0 && <Recent view={view} />}
       <section class="section">
         <p class="eyebrow">Open League</p>
         <label class="card row" style={{ justifyContent: 'space-between', cursor: 'pointer' }}>
@@ -468,7 +471,7 @@ function Quizzes({ view, busy, act }: Props) {
   );
 }
 
-function Members({ view, busy, act }: Props) {
+function Members({ view, busy, act, setToast }: Props & { setToast: (t: string) => void }) {
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const list = [...view.members].sort((a, b) => (b.progress ?? -1) - (a.progress ?? -1));
   const dupes = new Set(list.map((m) => m.name).filter((n, i, all) => all.indexOf(n) !== i));
@@ -486,10 +489,108 @@ function Members({ view, busy, act }: Props) {
           </span>
         </div>
       ))}</div> : <div class="card"><p class="text">No members yet. Share your members' link in your club's group chat.</p></div>}
+      <MemberEmails view={view} setToast={setToast} />
       {!isOwnBooks(view.club) && view.book && <p class="small" style={{ marginTop: 8 }}>Progress on {view.book.title}, shared from each member's app in 10% steps.</p>}
       {isOwnBooks(view.club) && <p class="small" style={{ marginTop: 8 }}>Whether each member has read this month. Individual reading time stays private; the club's totals are above.</p>}
       {removing && <ConfirmSheet title={`Remove ${removing.name}?`} text="They leave your club's page and leaderboard. If they still have your link they can join again; reply to your host email if you need a new link." action="Remove"
         onClose={() => setRemoving(null)} onConfirm={async () => { const r = removing; setRemoving(null); await act({ type: 'clubmember', op: 'remove', id: r.id }, `${r.name} removed`); }} />}
+    </section>
+  );
+}
+
+/** Members who added an email when joining (or in Settings): copy them or download a list for the club's own updates.
+ *  Nouveau doesn't send club newsletters; hosts use their own email or newsletter tool. */
+function MemberEmails({ view, setToast }: { view: HostView; setToast: (t: string) => void }) {
+  const n = view.emails ?? 0;
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true);
+    try { const l = await hostEmails(); if (!l) setToast("Couldn't load the emails. Try again."); return l; }
+    catch { setToast("Couldn't reach Nouveau. Check your connection."); return null; }
+    finally { setBusy(false); }
+  }
+  async function copy() {
+    const l = await load(); if (!l) return;
+    const text = l.map((x) => x.email).join(', ');
+    try { await navigator.clipboard.writeText(text); setToast(`${l.length} email${l.length === 1 ? '' : 's'} copied`); } catch { setToast(text); }
+  }
+  async function download() {
+    const l = await load(); if (!l) return;
+    const q = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = ['Name,Email,Joined', ...l.map((x) => [x.name, x.email, x.joined].map(q).join(','))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `${view.club.name.replace(/[^\w\- ]+/g, '').trim() || 'club'} members.csv`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    setToast('Member list downloaded');
+  }
+  return (
+    <div class="card" style={{ marginTop: 12 }}>
+      <p class="h3" style={{ margin: 0 }}>Member emails</p>
+      <p class="small" style={{ margin: '4px 0 0' }}>{n ? `${n} member${n === 1 ? '' : 's'} added an email for club updates.` : 'No member has added an email yet. Members can add one when they join, or later in Settings.'} Send updates from your own email or newsletter tool; Nouveau doesn't send them.</p>
+      {n > 0 && <div class="actions" style={{ justifyContent: 'flex-start' }}>
+        <button class="btn btn-sm" disabled={busy} onClick={copy}>Copy emails</button>
+        <button class="btn btn-sm btn-ghost" disabled={busy} onClick={download}>Download list (CSV)</button>
+      </div>}
+    </div>
+  );
+}
+
+/** Main host only: up to four co-hosts, each with their own code (shown once). Removing one stops that code at once. */
+function CoHosts({ view, busy, act }: Props) {
+  const [name, setName] = useState('');
+  const [shown, setShown] = useState<{ name: string; code: string } | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const list = view.cohosts ?? [];
+  useEffect(() => { if (view.newCode && view.newName) setShown({ name: view.newName, code: view.newCode }); }, [view.newCode]);
+  const link = shown ? `${location.origin}${location.pathname}#host=${shown.code}` : '';
+  return (
+    <section class="section">
+      <div class="section-head"><p class="eyebrow" style={{ margin: 0 }}>Co-hosts</p><span class="small">{list.length} of 4</span></div>
+      <p class="small" style={{ marginTop: 0 }}>Co-hosts can use every host tool except adding or removing co-hosts. Each gets their own code.</p>
+      {list.length > 0 && <div class="card" style={{ padding: '4px 20px' }}>{list.map((c) => (
+        <div class="cohost-row">
+          <span style={{ minWidth: 0 }}><span class="h3" style={{ fontWeight: 400, display: 'block' }}>{c.name}</span>{c.added && <span class="small">Added {formatDate(c.added)}</span>}</span>
+          <button class="btn btn-sm btn-ghost" aria-label={`Remove co-host ${c.name}`} disabled={busy} onClick={() => setRemoving(c)}>Remove</button>
+        </div>
+      ))}</div>}
+      {shown && (
+        <div class="card" style={{ marginTop: 12 }} role="status">
+          <p class="h3" style={{ margin: 0 }}>{shown.name}'s host code</p>
+          <p class="host-code-show" style={{ font: '500 22px/1.4 Outfit, system-ui, sans-serif', letterSpacing: 2, margin: '8px 0' }}>{shown.code}</p>
+          <p class="small" style={{ margin: 0 }}>Share it with {shown.name} privately. It is shown only now; if it's lost, remove {shown.name} and add them again.</p>
+          <div class="actions" style={{ justifyContent: 'flex-start' }}>
+            <button class="btn btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(`Your Nouveau host link for ${view.club.name}: ${link} (host code ${shown.code}). Keep it private.`); } catch { /* shown on screen */ } }}>Copy link and code</button>
+            <button class="btn btn-sm btn-ghost" onClick={() => setShown(null)}>Done</button>
+          </div>
+        </div>
+      )}
+      {list.length < 4 && (
+        <form class="card row" style={{ marginTop: 12, gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}
+          onSubmit={async (e) => { e.preventDefault(); const n = name.trim(); if (!n) return; if (await act({ type: 'cohostadd', name: n }, `${n} added as co-host`)) setName(''); }}>
+          <div class="field" style={{ margin: 0, flex: '1 1 180px' }}><label for="cohost-name">Co-host's name</label>
+            <input id="cohost-name" class="input" maxLength={40} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="First name" /></div>
+          <button class="btn btn-sm" disabled={busy || !name.trim()}>Add co-host</button>
+        </form>
+      )}
+      {removing && <ConfirmSheet title={`Remove ${removing.name} as co-host?`} text="Their host code stops working straight away. Other co-hosts aren't affected." action="Remove"
+        onClose={() => setRemoving(null)} onConfirm={async () => { const r = removing; setRemoving(null); setShown(null); await act({ type: 'cohostremove', id: r.id }, `${r.name} removed as co-host`); }} />}
+    </section>
+  );
+}
+
+/** Main host only: the latest host actions, with who made them. */
+function Recent({ view }: { view: HostView }) {
+  const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return (
+    <section class="section">
+      <p class="eyebrow">Recent changes</p>
+      <div class="card" style={{ padding: '4px 20px' }}>{(view.recent ?? []).map((r) => (
+        <div class="log-row" style={{ alignItems: 'flex-start' }}>
+          <span style={{ minWidth: 0 }}><span class="text" style={{ display: 'block' }}>{r.what}</span><span class="small">{r.by}{r.role === 'Co-host' ? ' (co-host)' : ''} · {when(r.at)}</span></span>
+        </div>
+      ))}</div>
     </section>
   );
 }

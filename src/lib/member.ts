@@ -91,7 +91,7 @@ export interface RemoteContent {
   linkOpen?: boolean;          // false until the App link is set in the sheet (announcement)
   clubsLive?: boolean;         // Nouveau for clubs switched on in the sheet ("Clubs live")
 }
-export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string; joined?: number }
+export interface LeagueClub { club: string; country: string; city: string; members: string; title: string; points: number; social?: string; format?: string; joined?: number; lid?: string }
 export async function fetchContent(): Promise<RemoteContent | null> {
   const r = await api<RemoteContent & { ok: boolean }>({ action: 'content' });
   return r.ok ? r : null;

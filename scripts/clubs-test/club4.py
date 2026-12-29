@@ -30,7 +30,7 @@ with sync_playwright() as p:
     h.screenshot(path='ux/50-host-own.png', full_page=True)
     # 2. Member joins and reads
     m=ctx(); m.goto(A+'#club='+C['code']); m.wait_for_timeout(2000)
-    ok("if you choose, the book you're reading" in T(m) and m.locator('label:has-text("Show my club the book I\'m reading") input').is_checked(), 'join screen: share-my-book box, ticked by default')
+    ok("sees your first name and the book you're reading" in T(m) and m.locator('input[type=checkbox]').count()==0 and m.locator('#club-email').count()==1, 'join screen: no opt-out box (owner, 29 Dec); disclosure in the text; optional email field')
     m.locator('input').first.fill('Esi'); m.locator('button:has-text("Join")').first.click(); m.wait_for_selector('.club-head', timeout=15000); m.wait_for_timeout(1000)
     t=T(m); ok('read with your club' in t and 'together' in t and 'reading now' in t, 'member: sessions, totals and reading now'); ok('book of the month' not in t and 'club quizzes' not in t, 'member: no shared book or quizzes')
     m.evaluate(PUT_BOOK)
@@ -53,10 +53,11 @@ with sync_playwright() as p:
     m.reload(); m.wait_for_timeout(2500); t=T(m)
     ok('still reading?' in t and '1:30:00' in m.inner_text('.timer-clock'), 'forgotten timer stops at 1:30:00 and asks ('+m.inner_text('.timer-clock')+')')
     m.click('button:has-text("Finish and log")'); m.wait_for_timeout(300); m.click('button:has-text("Discard")'); m.wait_for_timeout(500)
-    # 4. Privacy: hide my book
-    m.goto(A+'#/settings'); m.wait_for_timeout(1200); m.locator('label:has-text("Show my book to my club") input').uncheck(); m.wait_for_timeout(2500)
+    # 4. No opt-out (owner, 29 Dec): Settings has no "Show my book" switch; the club sees the book
+    m.goto(A+'#/settings'); m.wait_for_timeout(1200)
+    ok(m.locator('label:has-text("Show my book to my club")').count()==0, 'settings: no show-my-book switch')
     m.goto(A+'#/club'); m.reload(); m.wait_for_timeout(3000); t=T(m)
-    ok('things fall apart' not in t and 'esi (you)' in t, 'book hidden from the club, minutes still count')
+    ok('things fall apart' in t and 'esi (you)' in t, 'the club sees what the member is reading')
     # 5. Host sees reading time; Open League counts the reader
     h.reload(); h.wait_for_selector('#host-format', timeout=20000); h.wait_for_timeout(800); t=T(h)
     ok('read this month' in t and '20 min' not in t.split('members')[-1], 'host: who read this month, no individual minutes')

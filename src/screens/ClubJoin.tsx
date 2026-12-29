@@ -1,4 +1,4 @@
-import { onAccent, useClubsOn } from '../lib/clubspace';
+import { onAccent, primeClubSpace, useClubsOn } from '../lib/clubspace';
 import { ClubMark } from '../components-clubspace';
 import { useEffect, useState } from 'preact/hooks';
 import { getSettings, saveSettings } from '../lib/db';
@@ -13,8 +13,9 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
   const [current, setCurrent] = useState<MyClub | undefined>();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [emailErr, setEmailErr] = useState(false);
   const [offline, setOffline] = useState(false);
-  const [shareBook, setShareBook] = useState(true);
   const [full, setFull] = useState(false);
 
   useEffect(() => {
@@ -31,8 +32,10 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
     if (!card || busy) return;
     setBusy(true);
     const s = await getSettings();
-    if ((await joinClub(card, name.trim())) === 'busy') { setBusy(false); setFull(true); return; }
-    await saveSettings({ ...s, onboarded: true, name: name.trim() || s.name, ...(card.format === 'own' ? { shareReading: shareBook } : {}) });
+    const r = await joinClub(card, name.trim(), email, () => primeClubSpace(card.code));
+    if (r === 'busy') { setBusy(false); setFull(true); return; }
+    if (r === 'email') { setBusy(false); setEmailErr(true); return; }
+    await saveSettings({ ...s, onboarded: true, name: name.trim() || s.name });
     onDone(`Welcome to ${card.name} on Nouveau.`);
   }
 
@@ -70,7 +73,7 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
         <form style={{ marginTop: 32, ['--club' as string]: card.accent || '#28326F', ['--club-ink' as string]: onAccent(card.accent || '#28326F') }} onSubmit={join} class={clubsOn ? 'club-space' : ''}>
           {clubsOn && (card.logo || card.accent) && <div style={{ marginBottom: 16 }}><ClubMark club={{ name: card.name, logo: card.logo || '', accent: card.accent || '' }} size={64} /></div>}
           <p class="eyebrow">{clubsOn ? 'On Nouveau · League club' : 'Nouveau League'}</p>
-          <h1>Read with <span class="accent underline" style={clubsOn && card.accent ? { color: card.accent } : undefined}>{card.name}</span>.</h1>
+          <h1>Read with <NameDot name={card.name} style={clubsOn && card.accent ? { color: card.accent } : undefined} /></h1>
           {clubsOn && card.tagline && <p class="text" style={{ marginTop: 8 }}>{card.tagline}</p>}
           <p class="text" style={{ marginTop: 16, fontSize: 16 }}>
             {where}{card.joined ? ` · ${card.joined} already on the app` : ''}
@@ -81,11 +84,13 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
             <input id="club-name" class="input" autoComplete="given-name" placeholder="First name" required value={name}
               onInput={(e) => setName((e.target as HTMLInputElement).value)} />
           </div>
-          {clubsOn && card.format === 'own' && (
-            <label class="row" style={{ gap: 12, alignItems: 'flex-start', marginTop: 16, cursor: 'pointer' }}>
-              <input type="checkbox" checked={shareBook} onChange={(e) => setShareBook((e.target as HTMLInputElement).checked)} style={{ width: 22, height: 22, flex: 'none', marginTop: 2, accentColor: 'var(--club)' }} />
-              <span class="text" style={{ fontSize: 15 }}>Show my club the book I'm reading<span class="small" style={{ display: 'block' }}>You can change this any time in Settings.</span></span>
-            </label>
+          {clubsOn && (
+            <div class="field">
+              <label for="club-email">Email (optional): get updates from your club</label>
+              <input id="club-email" class="input" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} aria-invalid={emailErr} aria-describedby={emailErr ? 'club-email-err' : undefined}
+                onInput={(e) => { setEmail((e.target as HTMLInputElement).value); setEmailErr(false); }} />
+              {emailErr && <p id="club-email-err" class="small" role="alert" style={{ marginTop: 6, color: '#B4441A' }}>Check the email, or leave it blank.</p>}
+            </div>
           )}
           {current && <p class="small" style={{ marginTop: 12 }}>This moves you from {current.name} to {card.name}.</p>}
           {full && <p class="small" role="alert" style={{ marginTop: 12, color: '#B4441A' }}>{card.name} has welcomed a lot of new members today. Please try again tomorrow.</p>}
@@ -94,11 +99,19 @@ export function ClubJoin({ code, onDone }: { code: string; onDone: (toast?: stri
             <button type="button" class="btn btn-ghost" onClick={() => onDone()}>Not now</button>
           </div>
           <p class="small" style={{ marginTop: 16 }}>{!clubsOn ? 'Your club sees how many members use the app. Your reading stays on your phone.'
-            : card.format === 'own' ? "Your club sees your first name and, if you choose, the book you're reading. Your reading time only counts in the club's totals. Your books themselves stay on your phone."
-            : "Your host sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone."}</p>
+            : card.format === 'own' ? "Your club sees your first name and the book you're reading. Your reading time only counts in the club's totals. Your books themselves stay on your phone."
+            : "Your club sees your first name, how far you are in the club's book and your quiz scores. Your books themselves stay on your phone."}
+            {clubsOn && <> If you add an email, your hosts can use it for club updates. <a href="../privacy.html#clubs">Privacy notice</a>.</>}</p>
         </form>
       )}
       <img src="brand/nouveau-icon.svg" alt="" style={{ width: 22, marginTop: 56 }} />
     </div>
   );
+}
+
+/** The club's name, underlined, with the full stop kept on the same line as its last word. */
+function NameDot({ name, style }: { name: string; style?: Record<string, string> }) {
+  const i = name.trimEnd().lastIndexOf(' ');
+  const head = i > 0 ? name.slice(0, i + 1) : '', last = i > 0 ? name.slice(i + 1) : name;
+  return <>{head && <span class="accent underline" style={style}>{head}</span>}<span style={{ whiteSpace: 'nowrap' }}><span class="accent underline" style={style}>{last}</span>.</span></>;
 }

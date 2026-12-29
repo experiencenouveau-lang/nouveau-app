@@ -8,9 +8,9 @@ import { STAGING, trackEvent } from '../lib/track';
 import { PassportPage } from '../components-passport';
 import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
-import { leaveClub, useClub } from '../lib/leagueclub';
+import { leaveClub, MyClub, setClubEmail, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
-import { isOwnBooks, syncClubShelf, useClubSpace, useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
+import { useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
@@ -22,7 +22,6 @@ export function Settings() {
   const [confirming, setConfirming] = useState<'clear' | 'unlink' | 'leave' | null>(null);
   const club = useClub();
   const { inClub, canFollow } = useHomeClub();
-  const ownClub = isOwnBooks(useClubSpace(club?.code ?? undefined)?.club);
   const books = useBooks();
   const member = useMember();
   useEffect(() => { getSettings().then((x) => { setS(x); setNameDraft(x.name ?? ''); }); }, []);
@@ -55,14 +54,7 @@ export function Settings() {
         <section class="section">
           <p class="eyebrow">League club</p>
           <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
-          {ownClub && (
-            <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
-              <input type="checkbox" checked={s.shareReading !== false} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
-                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ shareReading: on }); void syncClubShelf({ force: true }); setToast(on ? 'Your club sees what you\'re reading' : 'Your book is hidden; your reading still counts in the club\'s totals'); }} />
-              <span><span class="h3" style={{ display: 'block' }}>Show my book to my club</span>
-                <span class="small">Members see the title of the book you're reading. Off: they see "Reading". Your minutes only ever count in the club's totals.</span></span>
-            </label>
-          )}
+          {clubsOn && <ClubEmailCard club={club} setToast={setToast} />}
           {canFollow && (
             <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
               <input type="checkbox" checked={!!s.followNouveau} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
@@ -200,5 +192,34 @@ function UpdateRow() {
       <button class="btn btn-ghost btn-sm" disabled={state === 'checking' || state === 'updating'}
         onClick={async () => { setState('checking'); setState(await checkForUpdate()); }}>Check for updates</button>
     </div>
+  );
+}
+
+/** Settings › Your club: the optional email the club's hosts can use for club updates. Never shown to other members. */
+function ClubEmailCard({ club, setToast }: { club: MyClub; setToast: (t: string) => void }) {
+  const [value, setValue] = useState(club.email ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setValue(club.email ?? ''), [club.email]);
+  async function save(next: string) {
+    setBusy(true);
+    const r = await setClubEmail(next);
+    setBusy(false);
+    if (r === 'email') { setErr(true); return; }
+    if (r === 'offline') { setToast("Couldn't reach Nouveau. Try again when you're online."); return; }
+    setToast(next.trim() ? `${club.name}'s hosts can email you club updates` : 'Email removed from your club');
+  }
+  return (
+    <form class="card" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); void save(value); }}>
+      <label class="h3" for="my-club-email" style={{ display: 'block' }}>Email for club updates (optional)</label>
+      <p class="small" style={{ margin: '4px 0 10px' }}>Your club's hosts can see it and use it for club news. Nouveau doesn't use it to market to you.</p>
+      <input id="my-club-email" class="input" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={value} aria-invalid={err}
+        onInput={(e) => { setValue((e.target as HTMLInputElement).value); setErr(false); }} />
+      {err && <p class="small" role="alert" style={{ marginTop: 6, color: '#B4441A' }}>Check the email, or leave it blank.</p>}
+      <div class="actions" style={{ justifyContent: 'flex-start' }}>
+        <button class="btn btn-sm" disabled={busy || value.trim() === (club.email ?? '')}>Save</button>
+        {club.email && <button type="button" class="btn btn-sm btn-ghost" disabled={busy} onClick={() => { setValue(''); void save(''); }}>Remove email</button>}
+      </div>
+    </form>
   );
 }

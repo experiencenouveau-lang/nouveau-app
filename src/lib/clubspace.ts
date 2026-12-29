@@ -50,8 +50,10 @@ interface QuizRow { book: string; set: string; unlock: string; q: string; a: str
 export interface ClubSpace { ok: boolean; member?: boolean; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; events: ClubEventItem[]; quizzes: QuizRow[]; leaderboard: ClubRank[]; shelf?: ShelfItem[]; totals?: ClubTotals }
 export interface HostView { ok: boolean; reason?: string; club: ClubBrand; book: ClubBook | null; next?: ClubBook | null; past?: ClubBook[]; shelf?: ShelfItem[]; totals?: ClubTotals; events: ClubEventItem[]; leaderboard: ClubRank[]; memberLink: string;
   quizSets: { set: string; unlock: string; questions: number; shared: boolean; from: string; items: { q: string; a: string; b: string; c: string; d: string; answer: string; explanation: string }[] }[];
-  members: { id: string; name: string; joined: number; progress: number | null; updated: number | null }[] }
-export interface OpenRow { rank: number; name: string; city: string; country: string; accent: string; logo: string; readers: number; quizzes: number; events: number; points: number; joined: number; nouveau?: boolean }
+  members: { id: string; name: string; joined: number; progress: number | null; updated: number | null }[];
+  me?: { name: string; main: boolean }; emails?: number; cohosts?: { id: string; name: string; added: string }[]; recent?: { at: number; by: string; role: string; what: string }[];
+  newCode?: string; newName?: string }
+export interface OpenRow { rank: number; name: string; city: string; country: string; accent: string; logo: string; readers: number; quizzes: number; events: number; points: number; joined: number; nouveau?: boolean; lid?: string }
 export interface BankSet { id: string; set: string; by: string; questions: number; unlock: string }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -100,6 +102,12 @@ export function useClubSpace(code?: string) {
   return space;
 }
 
+/** Fetches a club's page into the device cache right after joining, so the Club tab opens on the right look and book. */
+export async function primeClubSpace(code: string) {
+  const s = await Promise.race([deviceId().then((device) => getJson({ action: 'clubspace', code, device })), new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
+  if (s?.ok) await set(`space:${code}`, s, store);
+}
+
 /** Called once at start-up so club quizzes resolve on the quiz screen even before the Club tab opens. */
 export async function primeClubQuizzes() {
   const c = await getClub();
@@ -124,7 +132,7 @@ export async function myMonthMinutes() {
   return Math.round(Object.entries(log).filter(([k]) => k.startsWith(month)).reduce((a, [, v]) => a + v, 0));
 }
 
-/** Read your own clubs: tells the club what I'm reading (unless hidden) and my month. Sends only when something changed,
+/** Read your own clubs: tells the club what I'm reading and my month (disclosed in the privacy notice; no opt-out, owner 29 Dec). Sends only when something changed,
  *  at most every 10 minutes unless forced (after a reading session). */
 export async function syncClubShelf(opts: { force?: boolean } = {}) {
   const c = await getClub();
@@ -133,7 +141,7 @@ export async function syncClubShelf(opts: { force?: boolean } = {}) {
   if (!isOwnBooks(space?.club)) return;
   const [books, log, s] = await Promise.all([getBooks(), getLog(), getSettings()]);
   const month = dayKey().slice(0, 7), mine = books.filter((b) => !b.finishedAt).sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt))[0];
-  const share = s.shareReading !== false;
+  const share = true;
   const minutes = Math.round(Object.entries(log).filter(([k]) => k.startsWith(month)).reduce((a, [, v]) => a + v, 0));
   const finished = books.filter((b) => b.finishedAt && dayKey(new Date(b.finishedAt)).startsWith(month)).length;
   const body = { type: 'clubshelf', code: c.code, name: (s.name || c.name || 'Member').slice(0, 40),
@@ -193,6 +201,14 @@ export async function hostAction(body: Record<string, unknown>): Promise<HostVie
     if (c && c.code === v.club.code) await del(`space:${c.code}`, store);
   }
   return v;
+}
+
+/** Members who gave an email, for the host's own club updates (Nouveau doesn't send these). */
+export async function hostEmails(): Promise<{ name: string; email: string; joined: string }[] | null> {
+  const host = await getHostCode();
+  if (!host) return null;
+  const v = await post({ type: 'hostemails', host });
+  return v?.ok ? v.list : null;
 }
 
 export function useHostCode() {

@@ -151,7 +151,7 @@ export function ClubSpaceSection({ club }: { club: MyClub }) {
 
       {book && !own && space && space.leaderboard.length > 0 && <ClubBoard space={space} me={me} />}
 
-      <section class="section"><OpenLeagueTable myName={brand.name} limit={5} /></section>
+      <section class="section"><OpenLeagueTable mine={club} limit={5} /></section>
 
       {adding && book && <AddBookSheet onClose={() => setAdding(false)} shelf="league" catalogueId={bookId} presetTitle={book.title} presetAuthor={book.author} coverUrl={book.cover || undefined} />}
       {toast && <Toast text={toast} onDone={() => setToast('')} />}
@@ -177,8 +177,16 @@ function ClubBoard({ space, me }: { space: ClubSpace; me: string }) {
   );
 }
 
-/** The Open League: every club using Nouveau, ranked by the last 28 days of activity. Hosts can hide their club. */
-export function OpenLeagueTable({ myName, limit }: { myName?: string; limit?: number }) {
+/** Is this League row my club? Compares the club's id (a salted hash of its code); older saved clubs fall back to name and city. */
+export function isMyClub(me: { lid?: string; name: string; city?: string } | null | undefined, row: { lid?: string; name?: string; club?: string; city?: string }) {
+  if (!me) return false;
+  if (me.lid && row.lid) return me.lid === row.lid;
+  const n = (row.name ?? row.club ?? '').toLowerCase();
+  return n === me.name.toLowerCase() && (!me.city || !row.city || row.city.toLowerCase() === me.city.toLowerCase());
+}
+
+/** The Open League: clubs using Nouveau can appear here, ranked by the last 28 days of activity. Hosts can hide their club. */
+export function OpenLeagueTable({ mine: me, limit }: { mine?: { lid?: string; name: string; city?: string } | null; limit?: number }) {
   const [data, setData] = useState<{ days: number; table: import('./lib/clubspace').OpenRow[] } | null | undefined>(undefined);
   useEffect(() => { fetchOpenTable().then(setData); }, []);
   if (data === undefined) return null;
@@ -189,7 +197,7 @@ export function OpenLeagueTable({ myName, limit }: { myName?: string; limit?: nu
       {rows.length ? (
         <ol class="league-list">
           {rows.map((c) => {
-            const mine = !!myName && c.name.toLowerCase() === myName.toLowerCase();
+            const mine = isMyClub(me, c);
             return (
               <li class={mine ? 'lg-mine' : undefined}>
                 <span class="lg-pos">{c.rank}</span>
@@ -204,7 +212,7 @@ export function OpenLeagueTable({ myName, limit }: { myName?: string; limit?: nu
         </ol>
       ) : <div class="card"><p class="text">Clubs appear here once they start reading together in the app.</p></div>}
       {limit && all.length > limit ? <a class="btn btn-sm btn-ghost" style={{ marginTop: 12 }} href="#/library/league">See the full table</a> : null}
-      <p class="small" style={{ marginTop: 12 }}>Every club using Nouveau is in. Points: 1 per member reading, 1 per quiz played, 2 per club event held (events scheduled ahead).</p>
+      <p class="small" style={{ marginTop: 12 }}>Every club using Nouveau can appear here; hosts can hide their club. Points: 1 per member reading, 1 per quiz played, 2 per club event held (events scheduled ahead).</p>
     </section>
   );
 }

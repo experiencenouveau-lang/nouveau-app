@@ -7,7 +7,7 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
-import { OpenLeagueTable, OwnBooksSection, ReadingList } from '../components-clubspace';
+import { isMyClub, OpenLeagueTable, OwnBooksSection, ReadingList } from '../components-clubspace';
 import { ClubSpace, clubBookId, isOwnBooks, matchesClubBook, useClubSpace, useClubsOn, useHomeClub } from '../lib/clubspace';
 import { deviceId } from '../lib/leagueclub';
 import { myHash } from '../lib/clubapi';
@@ -70,15 +70,15 @@ export function Library({ tab }: { tab?: string }) {
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
-        {active === 'league' && clubsOn && <OpenLeagueTable myName={myClub?.name} />}
+        {active === 'league' && clubsOn && <OpenLeagueTable mine={myClub} />}
         {active === 'league' && (league.length && (!clubsOn || cupStarted) ? (
           <>
             <p class="eyebrow">{clubsOn ? "Founders' Cup" : 'League table'}</p>
             <ol class="league-list">
               {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
-                <li class={myClub && myClub.name.toLowerCase() === c.club.toLowerCase() ? 'lg-mine' : undefined}>
+                <li class={isMyClub(myClub, c) ? 'lg-mine' : undefined}>
                   <span class="lg-pos">{i + 1}</span>
-                  <span class="lg-club"><span class="h3">{c.club}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}{c.members ? ` · ${c.members} members` : ''}{c.joined ? ` · ${c.joined} on the app` : ''}</span>{(c.title || (myClub && myClub.name.toLowerCase() === c.club.toLowerCase())) && <span class="row" style={{ gap: 6, marginTop: 6 }}>{myClub && myClub.name.toLowerCase() === c.club.toLowerCase() && <span class="tag tag-accent">Your club</span>}{c.title && <span class="tag">{c.title}</span>}</span>}</span>
+                  <span class="lg-club"><span class="h3">{c.club}</span><span class="small">{[c.city, c.country].filter(Boolean).join(', ')}{c.members ? ` · ${c.members} members` : ''}{c.joined ? ` · ${c.joined} on the app` : ''}</span>{(c.title || isMyClub(myClub, c)) && <span class="row" style={{ gap: 6, marginTop: 6 }}>{isMyClub(myClub, c) && <span class="tag tag-accent">Your club</span>}{c.title && <span class="tag">{c.title}</span>}</span>}</span>
                   <span class="lg-pts">{c.points}<span class="small"> pts</span></span>
                 </li>
               ))}

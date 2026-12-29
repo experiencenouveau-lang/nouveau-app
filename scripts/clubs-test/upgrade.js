@@ -9,7 +9,7 @@ const lt=book.getSheetByName('League clubs'); console.log('live tab cols used', 
 const P=d=>JSON.parse(ctx.doPost({parameter:{},postData:{type:'text/plain',contents:JSON.stringify(d)}}).t);
 P({type:'decide',t:lt.d[1][13],d:'approve'});
 // deploy new script into the same context
-const base=Object.fromEntries(['console','Date','JSON','Math','Object','Array','String','Number','RegExp','isNaN','parseInt','SpreadsheetApp','Utilities','LockService','CacheService','MailApp','Session','ContentService'].map(k=>[k,ctx[k]])); const ctx2=vm.createContext(base); vm.runInContext(fs.readFileSync(process.argv[3],'utf8'),ctx2); Object.assign(ctx,{doGet:ctx2.doGet,doPost:ctx2.doPost,setupClubSpaces:ctx2.setupClubSpaces});
+const base=Object.fromEntries(['console','Date','JSON','Math','Object','Array','String','Number','RegExp','isNaN','parseInt','SpreadsheetApp','Utilities','LockService','CacheService','MailApp','Session','ContentService','PropertiesService','UrlFetchApp','ScriptApp','DriveApp'].map(k=>[k,ctx[k]])); const ctx2=vm.createContext(base); vm.runInContext(fs.readFileSync(process.argv[3],'utf8'),ctx2); Object.assign(ctx,{doGet:ctx2.doGet,doPost:ctx2.doPost,setupClubSpaces:ctx2.setupClubSpaces});
 const G=p=>JSON.parse(ctx.doGet({parameter:p}).t);
 const c=G({action:'content'}); console.log('content ok:', c.ok, '| league clubs:', c.league && c.league.length);
 console.log('club card ok:', G({action:'club',code:lt.d[1][12]}).ok);
