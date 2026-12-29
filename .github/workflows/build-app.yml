@@ -40,7 +40,8 @@ jobs:
 
       - name: Build
         env:
-          VITE_API_URL: ${{ steps.t.outputs.preview == '1' && vars.TEST_API_URL || '' }}
+          # The TEST web app (already used by the site's preview branches). A repo variable TEST_API_URL overrides it.
+          VITE_API_URL: ${{ steps.t.outputs.preview == '1' && (vars.TEST_API_URL || 'https://script.google.com/macros/s/AKfycbyHqyNiN8V2MnDRMbAQAFdnoxeKtlfJMYnVF7j6ifou-Q0Bd7Isu1qQGAOSqIKAFzFpPA/exec') || '' }}
         run: |
           if [ "${{ steps.t.outputs.preview }}" = "1" ] && [ -z "$VITE_API_URL" ]; then
             echo "TEST_API_URL is not set: a preview must never use the live script." >&2; exit 1
