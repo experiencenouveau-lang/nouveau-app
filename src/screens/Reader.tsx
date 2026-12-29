@@ -7,6 +7,7 @@ import { Book, Settings, addReadingSeconds, getBook, getFile, getLocations, getS
 import { go } from '../lib/router';
 import { IconBack, IconClose, IconToc, IconType } from '../lib/icons';
 import { Sheet } from '../components';
+import { timerRunning } from './Timer';
 import { trackEvent } from '../lib/track';
 
 const THEMES = {
@@ -193,7 +194,7 @@ export function Reader({ id }: { id: string }) {
     window.addEventListener('pointerdown', touch);
     // Count reading time while the reader is visible and in use.
     const tick = setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - lastActive.current < IDLE_LIMIT) addReadingSeconds(15);
+      if (document.visibilityState === 'visible' && Date.now() - lastActive.current < IDLE_LIMIT && !timerRunning()) addReadingSeconds(15);   // a running reading timer already counts this time
     }, 15000);
     return () => { window.removeEventListener('keyup', onKey); window.removeEventListener('pointerdown', touch); clearInterval(tick); };
   }, []);

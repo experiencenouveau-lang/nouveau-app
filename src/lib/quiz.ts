@@ -24,14 +24,18 @@ export interface QuizResult { score: number; total: number; at: number; answers:
 let remote: QuizSet[] = [];
 const listeners = new Set<() => void>();
 export function setRemoteQuizzes(q: QuizSet[]) { remote = q; listeners.forEach((l) => l()); }
+/** A League club's own quiz sets (Nouveau for clubs); their book ids start with "club:". */
+let club: QuizSet[] = [];
+export function setClubQuizzes(q: QuizSet[]) { club = q; listeners.forEach((l) => l()); }
 
 /** Sheet quizzes replace bundled ones for the same book. */
 export function quizzesFor(bookId: string): QuizSet[] {
+  if (bookId.startsWith('club:')) return club.filter((s) => s.bookId === bookId).sort((a, b) => a.unlockAt - b.unlockAt);
   const fromSheet = remote.filter((s) => s.bookId === bookId);
   const list = fromSheet.length ? fromSheet : bundledQuizzes.filter((s) => s.bookId === bookId);
   return [...list].sort((a, b) => a.unlockAt - b.unlockAt);
 }
-export const findQuiz = (id: string) => [...remote, ...bundledQuizzes].find((s) => s.id === id);
+export const findQuiz = (id: string) => [...club, ...remote, ...bundledQuizzes].find((s) => s.id === id);
 
 export async function getResults(): Promise<Record<string, QuizResult>> { return (await get('results', store)) ?? {}; }
 export async function setResults(all: Record<string, QuizResult>) { await set('results', all, store); window.dispatchEvent(new Event('nv:quiz-sync')); }

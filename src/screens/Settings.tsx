@@ -10,14 +10,19 @@ import { DevicesCard } from '../components-sync';
 import { RemindersCard } from '../components-reminders';
 import { leaveClub, useClub } from '../lib/leagueclub';
 import { MyClubCard } from '../components-myclub';
+import { isOwnBooks, syncClubShelf, useClubSpace, useHomeClub, useClubsOn, useHostCode } from '../lib/clubspace';
 import { BUILD_DATE, checkForUpdate } from '../lib/update';
 
 export function Settings() {
+  const host = useHostCode();
+  const clubsOn = useClubsOn();
   const [s, setS] = useState<S | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [toast, setToast] = useState('');
   const [confirming, setConfirming] = useState<'clear' | 'unlink' | 'leave' | null>(null);
   const club = useClub();
+  const { inClub, canFollow } = useHomeClub();
+  const ownClub = isOwnBooks(useClubSpace(club?.code ?? undefined)?.club);
   const books = useBooks();
   const member = useMember();
   useEffect(() => { getSettings().then((x) => { setS(x); setNameDraft(x.name ?? ''); }); }, []);
@@ -46,6 +51,28 @@ export function Settings() {
   }
 
   const signupName = member?.firstName;
+  const clubSection = club && (
+        <section class="section">
+          <p class="eyebrow">League club</p>
+          <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
+          {ownClub && (
+            <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
+              <input type="checkbox" checked={s.shareReading !== false} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ shareReading: on }); void syncClubShelf({ force: true }); setToast(on ? 'Your club sees what you\'re reading' : 'Your book is hidden; your reading still counts in the club\'s totals'); }} />
+              <span><span class="h3" style={{ display: 'block' }}>Show my book to my club</span>
+                <span class="small">Members see the title of the book you're reading. Off: they see "Reading". Your minutes only ever count in the club's totals.</span></span>
+            </label>
+          )}
+          {canFollow && (
+            <label class="card row" style={{ gap: 14, alignItems: 'flex-start', cursor: 'pointer', marginTop: 12 }}>
+              <input type="checkbox" checked={!!s.followNouveau} style={{ width: 22, height: 22, marginTop: 2, flex: 'none', accentColor: '#E07A2E' }}
+                onChange={async (e) => { const on = (e.target as HTMLInputElement).checked; await update({ followNouveau: on }); setToast(on ? "Nouveau's books and events are back" : `Showing only ${club.name}`); }} />
+              <span><span class="h3" style={{ display: 'block' }}>Also follow Nouveau</span>
+                <span class="small">Show Nouveau's book of the month, sessions and events below your club's. Your club stays first.</span></span>
+            </label>
+          )}
+        </section>
+  );
   const overriding = !!s.name && !!signupName && s.name !== signupName;
 
   return (
@@ -53,14 +80,15 @@ export function Settings() {
       <div class="mobile-head mobile-only"><img src="brand/nouveau-wordmark-navy.svg" alt="Nouveau" /></div>
       <h1 class="h1">Settings</h1>
 
+      {inClub && clubSection}
       <section class="section">
-        <p class="eyebrow">Membership</p>
+        <p class="eyebrow">{inClub ? 'Nouveau membership' : 'Membership'}</p>
         {member ? (
           <PassportPage member={member} name={s.name?.trim() || member.firstName} books={books} onUnlink={() => setConfirming('unlink')}
             note={member.sample ? (STAGING ? 'Testing copy' : 'Preview sample') : undefined} />
         ) : (
           <div class="card">
-            <p class="h3">Link your membership</p>
+            <p class="h3">{inClub ? 'Also a Nouveau member?' : 'Link your membership'}</p>
             <p class="text" style={{ marginTop: 4 }}>Signed up on the website? We'll email you a 6-digit code that brings in your name, city and membership.</p>
             <LinkMembership />
             <p class="small" style={{ marginTop: 14 }}>Already signed in on another device? <a class="link" href="#/pair">Link with another device</a></p>
@@ -69,13 +97,9 @@ export function Settings() {
       </section>
 
       {member && !member.sample && !STAGING && <section class="section"><p class="eyebrow">Your devices</p><DevicesCard /></section>}
+      {!inClub && clubSection}
 
-      {club && (
-        <section class="section">
-          <p class="eyebrow">League club</p>
-          <MyClubCard club={club} onLeave={() => setConfirming('leave')} />
-        </section>
-      )}
+
 
       <section class="section">
         <p class="eyebrow">Name in the app</p>
@@ -123,6 +147,16 @@ export function Settings() {
             <span><span class="h3" style={{ display: 'block' }}>Share anonymous reading stats</span>
               <span class="small">Once a week: whether you read, how far you are in the book of the month (in quarters), quizzes taken and whether you're in a club. No names, emails or other books. Helps us show authors and partners that Nouveau readers finish books.</span></span>
           </label>
+        </section>
+      )}
+
+      {clubsOn && (host || club) && (
+        <section class="section">
+          <p class="eyebrow">Run a club</p>
+          <div class="card row" style={{ justifyContent: 'space-between' }}>
+            <div><p class="h3">{host ? 'Host tools' : 'Are you a club host?'}</p><p class="small" style={{ marginTop: 2 }}>{host ? 'Your book of the month, events, quizzes and members.' : 'Use the host code from your League approval email.'}</p></div>
+            <a class="btn btn-sm" style={{ whiteSpace: 'nowrap', flex: 'none' }} href="#/host">{host ? 'Open' : 'Enter code'}</a>
+          </div>
         </section>
       )}
 

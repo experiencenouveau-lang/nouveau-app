@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useBooks } from '../lib/hooks';
 import { useCatalogue } from '../lib/catalogue';
 import { GUIDE_URL, SITE_URL } from '../lib/member';
@@ -7,22 +7,31 @@ import { GUIDE_URL, SITE_URL } from '../lib/member';
 const LEAGUE_SIGNUP_LIVE = true;
 import { go } from '../lib/router';
 import { useClub, CODE_RE } from '../lib/leagueclub';
+import { OpenLeagueTable, OwnBooksSection, ReadingList } from '../components-clubspace';
+import { ClubSpace, clubBookId, isOwnBooks, matchesClubBook, useClubSpace, useClubsOn, useHomeClub } from '../lib/clubspace';
+import { deviceId } from '../lib/leagueclub';
+import { myHash } from '../lib/clubapi';
 import { InsightCard } from '../components-insight';
 import { AddBookSheet, BookTile, Cover, FooterIcon, Progress } from '../components';
 
-const TABS = [
-  { id: 'nouveau', label: 'Nouveau' },
-  { id: 'league', label: 'League' },
-  { id: 'mine', label: 'My books' },
-];
-
-export function Library({ tab = 'nouveau' }: { tab?: string }) {
+export function Library({ tab }: { tab?: string }) {
+  const { club, inClub, showNouveau } = useHomeClub();
+  const space = useClubSpace(club?.code);
+  // Nouveau is the default club: a League club's members see their club's shelf instead (and Nouveau's too if they follow it).
+  const TABS = [
+    ...(inClub ? [{ id: 'club', label: club!.name.length <= 14 ? club!.name : 'Our club' }] : []),
+    ...(showNouveau ? [{ id: 'nouveau', label: 'Nouveau' }] : []),
+    { id: 'league', label: 'League' },
+    { id: 'mine', label: 'My books' },
+  ];
   const books = useBooks();
   const myClub = useClub();
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<'reading' | 'finished' | 'all'>('reading');
   const { catalogue, league } = useCatalogue();
-  const active = TABS.some((t) => t.id === tab) ? tab : 'nouveau';
+  const clubsOn = useClubsOn();
+  const cupStarted = league.some((c) => c.points > 0);
+  const active = tab && TABS.some((t) => t.id === tab) ? tab : TABS[0].id;
 
   return (
     <div class="page-wide">
@@ -39,6 +48,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
       </div>
 
       <div class="section" style={{ marginTop: 28 }}>
+        {active === 'club' && club && <ClubShelf space={space} />}
+
         {active === 'nouveau' && (<>
           <p class="eyebrow">Books of the month</p>
           <div class="grid-books">
@@ -59,9 +70,10 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           <p class="small" style={{ marginTop: 28 }}>Past months will build up here as the club reads.</p>
         </>)}
 
-        {active === 'league' && (league.length ? (
+        {active === 'league' && clubsOn && <OpenLeagueTable myName={myClub?.name} />}
+        {active === 'league' && (league.length && (!clubsOn || cupStarted) ? (
           <>
-            <p class="eyebrow">League table</p>
+            <p class="eyebrow">{clubsOn ? "Founders' Cup" : 'League table'}</p>
             <ol class="league-list">
               {[...league].sort((a, b) => b.points - a.points || (parseInt(b.members) || 0) - (parseInt(a.members) || 0)).map((c, i) => (
                 <li class={myClub && myClub.name.toLowerCase() === c.club.toLowerCase() ? 'lg-mine' : undefined}>
@@ -75,8 +87,8 @@ export function Library({ tab = 'nouveau' }: { tab?: string }) {
           </>
         ) : (
           <div class="empty">
-            <p class="h3">The League is forming</p>
-            <p class="text">Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved.</p>
+            <p class="h3">{clubsOn ? "The Founders' Cup is coming" : 'The League is forming'}</p>
+            <p class="text">{clubsOn ? `${league.length ? league.length + ' clubs are in so far. ' : ''}Founding clubs read a shared book each round and score points every week. It starts as soon as three clubs are in.` : "Partner clubs read the same books, then face off in quarterly trivia. Clubs appear here once they're approved."}</p>
             {LEAGUE_SIGNUP_LIVE ? <a class="btn btn-sm" href={`${SITE_URL}/league.html`} target="_blank" rel="noopener">Sign up your club</a> : <span class="tag tag-muted">League sign-up opens soon</span>}
           </div>
         ))}
@@ -127,5 +139,33 @@ function ClubCodeForm() {
         <button class="btn" type="submit" disabled={!CODE_RE.test(clean)}>Join club</button>
       </div>
     </form>
+  );
+}
+
+/** A club member's shelf: this month's book, the book up next and everything the club has read. */
+function ClubShelf({ space }: { space: ClubSpace | null }) {
+  const books = useBooks();
+  const [me, setMe] = useState('');
+  useEffect(() => { deviceId().then(myHash).then(setMe); }, []);
+  if (!space) return <p class="text">Loading your club's shelf…</p>;
+  if (isOwnBooks(space.club)) return <OwnBooksSection space={space} me={me} compact />;
+  const b = space.book, id = b?.id ? clubBookId(space.club.code, b.id) : '';
+  const mine = b && books?.find((x) => x.catalogueId === id || matchesClubBook(id, x.title));
+  return (
+    <>
+      <p class="eyebrow">Book of the month</p>
+      {b ? (
+        <a class="card" href="#/club" style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+          <div style={{ width: 64, flex: 'none' }}><Cover title={b.title} author={b.author} url={b.cover || undefined} /></div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <p class="h3">{b.title}</p>
+            {b.author && <p class="small" style={{ margin: '2px 0 0' }}>{b.author}</p>}
+            {mine && <div style={{ marginTop: 10 }}><Progress value={mine.progress} /></div>}
+          </div>
+        </a>
+      ) : <div class="card"><p class="text">Your host hasn't set this month's book yet.</p></div>}
+      <ReadingList space={space} />
+      {!space.next && !(space.past ?? []).length && <p class="small" style={{ marginTop: 28 }}>Books your club reads will build up here.</p>}
+    </>
   );
 }
