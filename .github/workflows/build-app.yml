@@ -1,0 +1,93 @@
+# Builds the app and stores the result on a build-only branch that the website fetches when it deploys
+# (council Review 22, Option A; approved with Review 23, 29 Dec 2026).
+#   release        -> app-live              (live app; a push here needs the owner's yes right before)
+#   preview/<name> -> app-preview-<name>    (built against the TEST script, preview banner, noindex)
+# Undo a live release: revert the last commit on app-live, then run the Cloudflare deploy hook.
+name: Build app
+
+on:
+  push:
+    branches: [release, 'preview/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-app-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+      - name: Choose the target
+        id: t
+        run: |
+          if [ "$GITHUB_REF_NAME" = "release" ]; then
+            echo "target=app-live" >> "$GITHUB_OUTPUT"; echo "preview=0" >> "$GITHUB_OUTPUT"
+          else
+            name="${GITHUB_REF_NAME#preview/}"; name="$(echo "$name" | tr -c 'A-Za-z0-9-\n' '-')"
+            echo "target=app-preview-$name" >> "$GITHUB_OUTPUT"; echo "preview=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        env:
+          VITE_API_URL: ${{ steps.t.outputs.preview == '1' && vars.TEST_API_URL || '' }}
+        run: |
+          if [ "${{ steps.t.outputs.preview }}" = "1" ] && [ -z "$VITE_API_URL" ]; then
+            echo "TEST_API_URL is not set: a preview must never use the live script." >&2; exit 1
+          fi
+          npm run build
+          test -f dist/index.html && test -f dist/sw.js
+
+      - name: Mark a preview build
+        if: steps.t.outputs.preview == '1'
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'dist/index.html'; s = open(p).read()
+          s = s.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
+          banner = ('<div id="PREVIEW-BANNER" style="position:sticky;top:0;z-index:99;background:#18735D;color:#fff;'
+                    'font:500 14px Outfit,system-ui,sans-serif;text-align:center;padding:8px">'
+                    'App preview for testing. Uses a test sheet.</div>')
+          s = re.sub(r'(<body[^>]*>)', lambda m: m.group(1) + banner, s, count=1)
+          open(p, 'w').write(s)
+          PY
+
+      - name: Store the build on its branch
+        env:
+          TARGET: ${{ steps.t.outputs.target }}
+        run: |
+          git config user.name "Nouveau build"
+          git config user.email "experiencenouveau@gmail.com"
+          if git ls-remote --exit-code --heads origin "$TARGET" >/dev/null; then
+            git fetch -q origin "$TARGET"
+            git worktree add -q out "origin/$TARGET"
+            cd out && git checkout -q -B "$TARGET"
+          else
+            git worktree add -q --orphan -b "$TARGET" out
+            cd out
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r ../dist/. .
+          printf '%s %s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > BUILD_SOURCE
+          git add -A
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -qm "Build of $GITHUB_REF_NAME at ${GITHUB_SHA::7}"
+          git push -q origin "$TARGET"
+
+      - name: Redeploy the website (live only)
+        if: steps.t.outputs.target == 'app-live'
+        env:
+          HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "CF_DEPLOY_HOOK not set: the website will pick this build up on its next deploy."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Website redeploy started."

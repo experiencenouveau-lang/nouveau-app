@@ -3,7 +3,9 @@ import { get, set, del, createStore } from 'idb-keyval';
 
 const store = createStore('nouveau-member', 'kv');
 
-export const API_URL = 'https://script.google.com/macros/s/AKfycbzKDMGCG0GwRc_ql7lI3rtB5hRdDd1UUR1Y4uxx65oL_WmMrgIN527SpT4FGCQPa2XA/exec';
+/** The live script. A preview build sets VITE_API_URL to the TEST script instead (see .github/workflows/build-app.yml). */
+const LIVE_API_URL = 'https://script.google.com/macros/s/AKfycbzKDMGCG0GwRc_ql7lI3rtB5hRdDd1UUR1Y4uxx65oL_WmMrgIN527SpT4FGCQPa2XA/exec';
+export const API_URL: string = import.meta.env.VITE_API_URL || LIVE_API_URL;
 export const GUIDE_URL = 'https://experiencenouveau.com/guide.html';
 export const SITE_URL = 'https://experiencenouveau.com';
 
