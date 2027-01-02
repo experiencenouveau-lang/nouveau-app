@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Leaderboard, fetchLeaderboard, identity, myHash, submitPick } from './lib/clubapi';
 import { formatDate } from './lib/catalogue';
 import { Sheet } from './components';
@@ -12,12 +12,21 @@ export function LeaderboardCard({ book, closes }: { book: string; closes: string
   const [mine, setMine] = useState('');
   const [picking, setPicking] = useState(false);
 
+  // Only the answer for the book on screen is kept: when the month changes while an older request is
+  // still on its way (the app opens with the bundled book, then the sheet's), the late answer is dropped.
+  const want = useRef('');
   async function load() {
-    try { setLb(await fetchLeaderboard(book, closes)); } catch { setLb(null); }
+    const key = `${book}|${closes}`;
+    want.current = key;
+    let next: Leaderboard | null;
+    try { next = await fetchLeaderboard(book, closes); } catch { next = null; }
+    if (want.current !== key) return;
+    if (next && next.book && next.book !== book) return;
+    setLb(next);
     const me = await identity();
-    if (me) setMine(await myHash(me.id));
+    if (me && want.current === key) setMine(await myHash(me.id));
   }
-  useEffect(() => { load(); const on = () => load(); window.addEventListener('nv:quiz', on); return () => window.removeEventListener('nv:quiz', on); }, [book, closes]);
+  useEffect(() => { setLb(undefined); load(); const on = () => load(); window.addEventListener('nv:quiz', on); return () => window.removeEventListener('nv:quiz', on); }, [book, closes]);
 
   if (lb === undefined) return <div class="card"><p class="small">Loading leaderboard…</p></div>;
   if (lb === null) return <div class="card"><p class="h3">Leaderboard</p><p class="text" style={{ marginTop: 4 }}>The leaderboard appears when you're online.</p></div>;
